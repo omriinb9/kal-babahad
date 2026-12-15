@@ -176,3 +176,38 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 .race .bar{margin-bottom:8px}
 .race .qq{margin:12px 0 14px}
 .combo{text-align:center;color:var(--red-d);font-weight:700}
+/* home & progress */
+button.topic{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:start}
+.goal{background:var(--soft);border-radius:18px;padding:12px 14px;margin:6px 0 4px}
+.goalt{display:flex;justify-content:space-between;margin-bottom:8px;font-size:15px}
+.goalt span{color:var(--mute)}
+.goal .bar{background:var(--bg)}
+.stackbar{display:flex;height:16px;border-radius:99px;overflow:hidden;gap:2px;background:var(--soft)}
+.stackbar i,.legend i{display:block}
+.p0{background:var(--line)}.p1{background:var(--red)}.p2{background:#f0a3a3}.p3{background:var(--ok)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend i{width:12px;height:12px;border-radius:4px}
+.days{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;height:110px;align-items:end}
+.days.d30{grid-template-columns:repeat(30,minmax(0,1fr));gap:2px}
+.day{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.day i{display:block;width:100%;background:#f0a3a3;border-radius:5px 5px 2px 2px;min-height:0}
+.day.hit i{background:var(--red)}
+.d30 .day i{background:var(--red)}
+.day span{font-size:11px;color:var(--mute);height:14px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row span{color:var(--mute)}
+.missed{text-align:start;margin-top:10px}
+.link{color:var(--red-d)}
+/* admin */
+.adminhead{display:flex;justify-content:space-between;align-items:center}
+.stats.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.stats.s4 .stat b{font-size:22px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}
+.tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:start}
+.tbl th{color:var(--mute);font-weight:600;background:var(--soft)}
+.hard{padding:10px 0;border-bottom:1px solid var(--line)}
+.hard p{margin:0 0 6px;font-weight:600;line-height:1.4}
+.hard small{color:var(--mute)}
+.inrow{display:flex;gap:8px}.inrow .btn{width:auto;flex:none}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}

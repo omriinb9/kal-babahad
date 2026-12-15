@@ -16,13 +16,14 @@ function loadRound() { try { const r = JSON.parse(localStorage.getItem(RKEY)); r
 /* ---------- ניווט ---------- */
 const TABS = ["home", "cards", "quiz", "games", "progress"];
 function route() {
+  if (location.hash === "#admin") { $("#tabs").hidden = true; return window.KBAdmin(view, { esc, $, toast, S }); }
   if (!S.user()) return login();
   $("#tabs").hidden = false;
   const u = $("#userBtn"); u.hidden = false; u.textContent = S.user().name.split(" ")[0]; $("#logoutBtn").hidden = false;
   let tab = location.hash.slice(1);
   if (!TABS.includes(tab)) tab = "home";
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
-  ({ home, cards: cardsSetup, quiz: quizSetup, games, progress: soon })[tab](tab);
+  ({ home, cards: cardsSetup, quiz: quizSetup, games, progress })[tab](tab);
   window.scrollTo(0, 0);
 }
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
@@ -44,11 +45,11 @@ $("#userBtn").addEventListener("click", () => {
 
 /* ---------- כניסה ---------- */
 const ERR = {
-  bad_code: "קוד הקורס שגוי. בקש אותו ממי ששלח לך את הקישור.",
-  bad_name: "צריך לכתוב שם.",
+  bad_code: "קוד הקורס שגוי. את הקוד מקבלים יחד עם הקישור לאפליקציה.",
+  bad_name: "יש לכתוב שם מלא.",
   bad_pin: "הקוד האישי צריך להיות 4 עד 8 ספרות.",
-  wrong_pin: "כבר יש משתמש בשם הזה עם קוד אישי אחר. אם זה אתה, בדוק את הקוד. אם אתה משתמש אחר, הוסף משהו לשם (למשל שם משפחה).",
-  network: "אין חיבור לשרת כרגע. בדוק את האינטרנט ונסה שוב."
+  wrong_pin: "השם הזה כבר רשום עם קוד אישי אחר. אם זה החשבון שלך, יש להקליד את הקוד האישי הנכון. אחרת, יש לבחור שם אחר, למשל עם שם משפחה מלא או אות נוספת.",
+  network: "אין חיבור לשרת כרגע. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."
 };
 function login() {
   $("#tabs").hidden = true; $("#userBtn").hidden = true; $("#logoutBtn").hidden = true;
@@ -61,47 +62,42 @@ function login() {
     <form id="lf" novalidate>
       <label for="nm">שם מלא</label>
       <input id="nm" class="field" autocomplete="name" placeholder="שם פרטי ושם משפחה">
-      <label for="pin">קוד אישי <span class="opt">(4 ספרות שתבחר ותזכור, לכניסה מכל מכשיר)</span></label>
+      <label for="pin">קוד אישי <span class="opt">(4 עד 8 ספרות לבחירה, לכניסה מכל מכשיר)</span></label>
       <input id="pin" class="field" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="למשל 2580" dir="ltr">
       ${S.online ? `<label for="cc">קוד הקורס</label>
-      <input id="cc" class="field" inputmode="numeric" autocomplete="off" placeholder="הקוד שקיבלת עם הקישור" dir="ltr">` : ""}
+      <input id="cc" class="field" inputmode="numeric" autocomplete="off" placeholder="הקוד שנשלח יחד עם הקישור" dir="ltr">` : ""}
       <label for="em">אימייל <span class="opt">(רשות)</span></label>
       <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr">
       <div class="notice"><input type="checkbox" id="ok"><label for="ok" style="margin:0;font-weight:400">
         ידוע לי שהאפליקציה שומרת את שמי ואת נתוני הלימוד שלי (זמן לימוד, תשובות וציונים) לצורך מעקב התקדמות ושיפור החומר.</label></div>
       <p class="err" id="er" hidden></p>
       <button class="btn" id="go">כניסה</button>
-      <p class="sub" style="margin-top:12px;font-size:14px;text-align:center">משתמש חוזר? אותו שם ואותו קוד אישי, וכל ההתקדמות שלך חוזרת.</p>
+      <p class="sub" style="margin-top:12px;font-size:14px;text-align:center">כניסה חוזרת: אותו שם ואותו קוד אישי, וכל ההתקדמות חוזרת.</p>
       ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">מצב הדגמה: הנתונים נשמרים רק במכשיר הזה.</p>`}
+      <p class="sub" style="text-align:center;font-size:13px"><a href="#admin" class="link">כניסת מנהל</a></p>
     </form>`;
   const nm = $("#nm"), pin = $("#pin"), ok = $("#ok"), go = $("#go"), er = $("#er"), cc = $("#cc");
   const problem = () =>
-    nm.value.trim().length < 2 ? ["nm", "כתוב שם מלא."] :
+    nm.value.trim().length < 2 ? ["nm", ERR.bad_name] :
     !/^[0-9]{4,8}$/.test(pin.value) ? ["pin", ERR.bad_pin] :
-    cc && !cc.value.trim() ? ["cc", "כתוב את קוד הקורס."] :
-    !ok.checked ? ["ok", "צריך לאשר את ההודעה על שמירת נתוני הלימוד."] : null;
+    cc && !cc.value.trim() ? ["cc", "יש להקליד את קוד הקורס."] :
+    !ok.checked ? ["ok", "יש לאשר את ההודעה על שמירת נתוני הלימוד."] : null;
   const clear = () => { er.hidden = true; view.querySelectorAll(".field.bad").forEach(f => f.classList.remove("bad")); };
   pin.addEventListener("input", () => { const v = pin.value.replace(/\D/g, ""); if (v !== pin.value) pin.value = v; });
   view.querySelectorAll("input").forEach(i => i.addEventListener("input", clear));
   ok.addEventListener("change", clear);
-  let force = false;
   $("#lf").addEventListener("submit", async e => {
     e.preventDefault(); if (go.disabled) return;
     const pr = problem();
     if (pr) { er.textContent = pr[1]; er.hidden = false; const f = $("#" + pr[0]); if (f.classList.contains("field")) f.classList.add("bad"); f.focus(); return; }
     go.disabled = true; go.textContent = "נכנס…"; er.hidden = true;
     try {
-      await S.join({ code: cc ? cc.value.trim() : "", name: nm.value.trim(), pin: pin.value, email: $("#em").value.trim(), force });
+      await S.join({ code: cc ? cc.value.trim() : "", name: nm.value.trim(), pin: pin.value, email: $("#em").value.trim() });
       location.hash = "home"; await boot();
     } catch (x) {
       er.textContent = ERR[x.code] || ERR.network; er.hidden = false;
       go.textContent = "כניסה"; go.disabled = false;
-      if (x.code === "wrong_pin" && !force) {
-        const nb = document.createElement("button"); nb.type = "button"; nb.className = "btn ghost"; nb.style.marginTop = "10px";
-        nb.textContent = "אני משתמש אחר, ליצור חשבון חדש בשם הזה";
-        nb.onclick = () => { force = true; nb.remove(); $("#lf").requestSubmit(); };
-        go.after(nb);
-      }
+      if (x.code === "wrong_pin") { nm.classList.add("bad"); nm.focus(); }
     }
   });
 }
@@ -113,7 +109,7 @@ async function boot() {
   try { await S.load(); }
   catch (x) {
     if (!S.user()) return route();
-    view.innerHTML = `<div class="soon"><b>אין חיבור לשרת</b>בדוק את האינטרנט ונסה שוב.<br><br><button class="btn" id="rt">לנסות שוב</button></div>`;
+    view.innerHTML = `<div class="soon"><b>אין חיבור לשרת</b>כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.<br><br><button class="btn" id="rt">לנסות שוב</button></div>`;
     $("#rt").onclick = boot; return;
   }
   Q = S.questions(); topics = [...new Set(Q.map(q => q.topic))];
@@ -121,30 +117,58 @@ async function boot() {
 }
 
 /* ---------- בית ---------- */
+const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const ANSWER_KINDS = ["card", "quiz", "game"];
+function activity() {
+  const h = S.history(), today = dayKey(Date.now());
+  const days = new Set(h.map(e => dayKey(e.t)));
+  let streak = 0; const d = new Date();
+  if (!days.has(today)) d.setDate(d.getDate() - 1);
+  while (days.has(dayKey(d))) { streak++; d.setDate(d.getDate() - 1); }
+  const todayCount = h.filter(e => ANSWER_KINDS.includes(e.kind) && dayKey(e.t) === today).length;
+  return { streak, todayCount, playedToday: days.has(today) };
+}
+function mastery(qs) { return qs.length ? Math.round(qs.reduce((n, q) => n + S.card(q.id).box, 0) / (qs.length * 3) * 100) : 0; }
 function home() {
-  const known = Q.filter(q => S.isKnown(q.id)).length;
-  const seen = Q.filter(q => S.card(q.id).seen).length;
-  const pct = Q.length ? Math.round(known / Q.length * 100) : 0;
+  const due = Q.filter(q => S.isDue(q.id)).length, fresh = Q.filter(q => !S.card(q.id).seen).length;
+  const pct = mastery(Q), act = activity(), goal = S.goal();
   view.innerHTML = `
     <h1>היי ${esc(S.user().name.split(" ")[0])}</h1>
-    <p class="sub">${known ? "ממשיכים מאיפה שעצרת." : "מוכן להתחיל? הכרטיסיות מחכות."}</p>
-    <div class="bar" aria-label="התקדמות כללית"><i style="width:${pct}%"></i></div>
+    <p class="sub">${due ? `${cnt(due, "כרטיס", "כרטיסים")} ${due === 1 ? "מחכה" : "מחכים"} לחזרה היום.` : act.playedToday ? "כל החזרות להיום בוצעו. אפשר להמשיך לכרטיסים חדשים." : "מתחילים? הכרטיסיות מחכות."}</p>
+    <div class="goal"><div class="goalt"><b>יעד יומי</b><span>${Math.min(act.todayCount, goal)}/${goal}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, act.todayCount / goal * 100)}%"></i></div></div>
     <div class="stats">
       <div class="stat"><b>${pct}%</b><span>שליטה בחומר</span></div>
-      <div class="stat"><b>${known}</b><span>${known === 1 ? "כרטיס שאתה יודע" : "כרטיסים שאתה יודע"}</span></div>
-      <div class="stat"><b>${Q.length - seen}</b><span>עוד לא נפתחו</span></div>
+      <div class="stat"><b>${act.streak}</b><span>${act.streak === 1 ? "יום ברצף" : "ימים ברצף"}</span></div>
+      <div class="stat"><b>${fresh}</b><span>כרטיסים חדשים</span></div>
     </div>
-    <button class="btn" id="start">להתחיל ללמוד</button>
+    <button class="btn" id="start">${due ? "לחזרה של היום" : "להתחיל ללמוד"}</button>
     <h2>לפי נושא</h2>
     ${topics.map(t => {
-      const qs = Q.filter(q => q.topic === t), k = qs.filter(q => S.isKnown(q.id)).length;
-      return `<button class="topic" data-t="${esc(t)}" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:start">
-        <span class="t"><b>${esc(t)}</b><small>${k} מתוך ${cnt(qs.length, "כרטיס", "כרטיסים")}</small></span>
-        <span class="bar"><i style="width:${Math.round(k / qs.length * 100)}%"></i></span></button>`;
+      const qs = Q.filter(q => q.topic === t), dd = qs.filter(q => S.isDue(q.id)).length;
+      return `<button class="topic" data-t="${esc(t)}">
+        <span class="t"><b>${esc(t)}</b><small>${cnt(qs.length, "כרטיס", "כרטיסים")}${dd ? ` · ${dd} לחזרה` : ""}</small></span>
+        <span class="bar"><i style="width:${mastery(qs)}%"></i></span></button>`;
     }).join("")}
     ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">מצב הדגמה עם שאלות לדוגמה.</p>`}`;
-  $("#start").onclick = () => { pick = "all"; location.hash = "cards"; };
-  view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = b.dataset.t; location.hash = "cards"; });
+  $("#start").onclick = () => { pick = "all"; startSmart(); };
+  view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = b.dataset.t; startSmart(); });
+}
+// סדר חזרה חכמה: קודם מה שטעו בו, אחר כך מה שהגיע זמנו לפי קופסה, אחר כך חדשים, ובסוף השאר לפי מועד
+function smartDeck(qs) {
+  const now = Date.now(), rank = q => {
+    const c = S.card(q.id);
+    if (c.seen && c.due <= now) return c.box * 1e13 + c.due;
+    if (!c.seen) return 5e13;
+    return 6e13 + c.due;
+  };
+  return shuffle(qs).sort((a, b) => rank(a) - rank(b));
+}
+function startSmart() {
+  const qs = Q.filter(q => pick === "all" || q.topic === pick);
+  const now = Date.now(), active = qs.filter(q => !S.card(q.id).seen || S.card(q.id).due <= now);
+  if (location.hash !== "#cards") { history.replaceState(null, "", "#cards"); document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === "cards")); }
+  session(smartDeck(active.length ? active : qs).slice(0, 30));
 }
 
 /* ---------- כרטיסיות ---------- */
@@ -152,15 +176,15 @@ let pick = "all";
 function cardsSetup() {
   view.innerHTML = `
     <h1>כרטיסיות</h1>
-    <p class="sub">הקש על הכרטיס כדי לראות תשובה. החלק ימינה אם ידעת, שמאלה אם עוד לא.</p>
+    <p class="sub">הקשה על הכרטיס מציגה את התשובה. החלקה ימינה: ידעתי. החלקה שמאלה: עוד לא. מה שיודעים חוזר בעוד 1, 3 ו־7 ימים, ומה שלא חוזר מיד.</p>
     <div class="chips" id="ch">
       ${["all", ...topics].map(t => `<button class="chip ${t === pick ? "on" : ""}" data-t="${esc(t)}">${t === "all" ? "הכול" : esc(t)}</button>`).join("")}
     </div>
     <div class="chips" id="md">
-      <button class="chip on" data-m="smart">קודם מה שעוד לא יודע</button>
+      <button class="chip on" data-m="smart">חזרה חכמה</button>
       <button class="chip" data-m="rand">סדר אקראי</button>
     </div>
-    <button class="btn" id="go">התחל</button>
+    <button class="btn" id="go">להתחיל</button>
     ${loadRound() ? `<button class="btn ghost" id="resume" style="margin-top:10px">להמשיך את הסבב הקודם (${loadRound().queue.length} כרטיסים נשארו)</button>` : ""}`;
   let mode = "smart";
   const rs = $("#resume"); if (rs) rs.onclick = () => session(null, loadRound());
@@ -171,9 +195,8 @@ function cardsSetup() {
     mode = b.dataset.m; view.querySelectorAll("#md .chip").forEach(x => x.classList.toggle("on", x === b));
   });
   $("#go").onclick = () => {
-    let deck = shuffle(Q.filter(q => pick === "all" || q.topic === pick));
-    if (mode === "smart") deck.sort((a, b) => S.isKnown(a.id) - S.isKnown(b.id));
-    session(deck);
+    if (mode === "smart") return startSmart();
+    session(shuffle(Q.filter(q => pick === "all" || q.topic === pick)));
   };
 }
 
@@ -200,14 +223,14 @@ function session(deck, saved) {
         <span class="bar"><i style="width:${Math.round(done / total * 100)}%"></i></span><span>${done}/${total}</span></div>
       <div class="stage">
         <div class="under"></div>
-        <div class="card" id="card" role="button" tabindex="0" aria-label="כרטיס. הקש כדי להפוך">
+        <div class="card" id="card" role="button" tabindex="0" aria-label="כרטיס. הקשה הופכת אותו">
           <div class="stamp yes">יודע</div><div class="stamp no">עוד לא</div>
           <div class="inner">
             <div class="face front">
               <span class="tag">${esc(q.topic)}${q.subtopic ? " · " + esc(q.subtopic) : ""}</span>
               <div class="qtext ${q.q.length > 70 ? "long" : ""}">${esc(q.q)}</div>
               ${q.hint ? `<div class="hint" id="hint" hidden>רמז: ${esc(q.hint)}</div><button class="hintbtn" id="hb">צריך רמז?</button>` : ""}
-              <div class="tapnote">הקש כדי לראות תשובה</div>
+              <div class="tapnote">הקשה מציגה את התשובה</div>
             </div>
             <div class="face back ${(q.exp || "").length > 120 ? "scroll" : ""}">
               <span class="tag">תשובה</span>
@@ -221,7 +244,7 @@ function session(deck, saved) {
         <button class="btn yes" id="yes">ידעתי</button>
         <button class="btn no" id="no">עוד לא</button>
       </div>
-      <p class="swipehelp">אפשר גם להחליק את הכרטיס: ימינה ידעתי, שמאלה עוד לא</p>`;
+      <p class="swipehelp">אפשר גם להחליק: ימינה ידעתי, שמאלה עוד לא</p>`;
     const card = $("#card");
     const flip = () => card.classList.toggle("flip");
     const hb = $("#hb");
@@ -284,9 +307,10 @@ function session(deck, saved) {
       <div class="done">
         <h1>${!base ? "לא נענו כרטיסים" : pct >= 80 ? "כל הכבוד!" : pct >= 50 ? "יפה, ממשיכים" : "התחלה טובה"}</h1>
         <div class="ring" style="--p:${pct}"><b>${pct}%</b></div>
-        <p class="sub">ידעת ${right} מתוך ${cnt(base, "כרטיס", "כרטיסים")}${wrongList.length ? `, ועל ${cnt(wrongList.length, "כרטיס אחד", "כרטיסים", true)} כדאי לחזור` : ""}.</p>
+        <p class="sub">ידעת ${right} מתוך ${cnt(base, "כרטיס", "כרטיסים")}${wrongList.length ? `, ו־${cnt(wrongList.length, "כרטיס אחד", "כרטיסים", true)} יחזרו אליך בסבב הבא` : ""}.</p>
+        ${wrongList.length ? `<div class="missed"><h2>כדאי לחזור על אלה</h2>${wrongList.map(q => `<div class="mist"><p class="qq">${esc(q.q)}</p><p class="mr">${esc(q.a)}</p></div>`).join("")}</div>` : ""}
         <div class="donebtns">
-          ${wrongList.length ? `<button class="btn" id="again">לחזור על מה שלא ידעתי</button>` : ""}
+          ${wrongList.length ? `<button class="btn" id="again">לחזור עליהם עכשיו</button>` : ""}
           <button class="btn ${wrongList.length ? "ghost" : ""}" id="new">סבב חדש</button>
           <button class="btn ghost" id="hm">לבית</button>
         </div>
@@ -372,13 +396,13 @@ function quizRun(qs) {
     S.log("quiz_done", { score: pct, ms: Date.now() - t0all, meta: { right: score, total: n, topic: qzTopic } });
     view.innerHTML = `
       <div class="done">
-        <h1>${!n ? "המבחן הופסק" : pct >= 80 ? "מצוין!" : pct >= 60 ? "עברת, אפשר עוד" : "צריך עוד חזרה"}</h1>
+        <h1>${!n ? "המבחן הופסק" : pct >= 80 ? "מצוין!" : pct >= 60 ? "עובר, ואפשר עוד" : "צריך עוד חזרה"}</h1>
         <div class="ring" style="--p:${pct}"><b>${pct}</b></div>
         <p class="sub">${score === 1 ? "תשובה נכונה אחת" : score + " תשובות נכונות"} מתוך ${n}</p>
       </div>
       ${mistakes.length ? `<h2>הטעויות שלך</h2>${mistakes.map(m => `
         <div class="mist"><p class="qq">${esc(m.q.q)}</p>
-          <p class="mw">ענית: ${esc(m.pick)}</p><p class="mr">נכון: ${esc(m.q.a)}</p>
+          <p class="mw">התשובה שנבחרה: ${esc(m.pick)}</p><p class="mr">נכון: ${esc(m.q.a)}</p>
           ${m.q.exp ? `<p class="me">${esc(m.q.exp)}</p>` : ""}</div>`).join("")}` : ""}
       <div class="donebtns">
         ${mistakes.length ? `<button class="btn" id="again">מבחן חוזר על הטעויות</button>` : ""}
@@ -394,8 +418,8 @@ const best = (k, v) => { try { const o = +localStorage.getItem("kb.best." + k) |
 function games() {
   view.innerHTML = `
     <h1>משחקים</h1>
-    <p class="sub">לומדים תוך כדי תחרות עם עצמך.</p>
-    <button class="game" id="g1"><span class="gi gi-match"></span><span><b>התאמה</b><small>חבר כל שאלה לתשובה שלה, מהר ובלי טעויות.</small><em>שיא: ${best("match")} נקודות</em></span></button>
+    <p class="sub">לומדים תוך כדי משחק, ומנסים לשבור את השיא האישי.</p>
+    <button class="game" id="g1"><span class="gi gi-match"></span><span><b>התאמה</b><small>מחברים כל שאלה לתשובה שלה, מהר ובלי טעויות.</small><em>שיא: ${best("match")} נקודות</em></span></button>
     <button class="game" id="g2"><span class="gi gi-race"></span><span><b>מרוץ נגד השעון</b><small>60 שניות, כמה שיותר תשובות נכונות. טעות עולה 3 שניות.</small><em>שיא: ${best("race")} נקודות</em></span></button>`;
   $("#g1").onclick = () => matchGame();
   $("#g2").onclick = () => raceGame();
@@ -408,7 +432,7 @@ function matchGame() {
   let sel = null, matched = 0, miss = 0; const t0 = Date.now();
   view.innerHTML = `
     <div class="deckhead"><button class="chip" id="quit">יציאה</button><span id="mt">0 שניות</span><span id="mm">טעויות: 0</span></div>
-    <p class="sub">הקש על שאלה ואז על התשובה שלה.</p>
+    <p class="sub">בוחרים שאלה ואז את התשובה שלה.</p>
     <div class="mgrid">${tiles.map((t, k) => `<button class="tile ${t.side}" data-k="${k}">${esc(t.text)}</button>`).join("")}</div>`;
   const tick = setInterval(() => { const el = $("#mt"); if (!el) return clearInterval(tick); el.textContent = Math.round((Date.now() - t0) / 1000) + " שניות"; }, 500);
   $("#quit").onclick = () => { clearInterval(tick); games(); };
@@ -477,16 +501,49 @@ function gameOver(title, pts, top, detail, again) {
     <div class="done">
       <h1>${title}</h1>
       <div class="ring" style="--p:${top ? Math.min(100, Math.round(pts / top * 100)) : 100}"><b>${pts}</b></div>
-      <p class="sub">${detail}<br>${pts >= top ? "שיא חדש!" : "השיא שלך: " + top}</p>
+      <p class="sub">${detail}<br>${pts >= top ? "שיא חדש!" : "השיא האישי: " + top}</p>
       <div class="donebtns"><button class="btn" id="ag">שוב</button><button class="btn ghost" id="gl">לכל המשחקים</button></div>
     </div>`;
   $("#ag").onclick = again; $("#gl").onclick = games;
 }
 
-/* ---------- בקרוב ---------- */
-function soon(tab) {
-  const names = { progress: ["התקדמות", "אחוז שליטה לפי נושא, היסטוריה וציונים."] }[tab];
-  view.innerHTML = `<div class="soon"><b>${names[0]}</b>${names[1]}<br>בקרוב.</div>`;
+/* ---------- התקדמות ---------- */
+function progress() {
+  const act = activity(), h = S.history(), goal = S.goal();
+  const box = [0, 0, 0, 0], fresh = Q.filter(q => !S.card(q.id).seen).length;
+  Q.forEach(q => { const c = S.card(q.id); if (c.seen) box[c.box]++; });
+  const parts = [["חדשים", fresh, "p0"], ["צריך חזרה", box[0], "p1"], ["בלמידה", box[1] + box[2], "p2"], ["שולטים", box[3], "p3"]];
+  const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d; });
+  const per = days.map(d => h.filter(e => ANSWER_KINDS.includes(e.kind) && dayKey(e.t) === dayKey(d)).length);
+  const mx = Math.max(goal, ...per);
+  const quizzes = h.filter(e => e.kind === "quiz_done" && e.score != null).slice(-8).reverse();
+  const fmt = t => new Date(t).toLocaleDateString("he-IL", { day: "numeric", month: "numeric" });
+  const bestOf = k => { try { return +localStorage.getItem("kb.best." + k) || 0; } catch (e) { return 0; } };
+  view.innerHTML = `
+    <h1>התקדמות</h1>
+    <div class="stats">
+      <div class="stat"><b>${mastery(Q)}%</b><span>שליטה בחומר</span></div>
+      <div class="stat"><b>${act.streak}</b><span>${act.streak === 1 ? "יום ברצף" : "ימים ברצף"}</span></div>
+      <div class="stat"><b>${act.todayCount}</b><span>תשובות היום</span></div>
+    </div>
+    <h2>יעד יומי</h2>
+    <div class="goal"><div class="goalt"><b>${Math.min(act.todayCount, goal)} מתוך ${goal}</b><span>${act.todayCount >= goal ? "היעד הושג!" : `עוד ${goal - act.todayCount}`}</span></div>
+      <div class="bar"><i style="width:${Math.min(100, act.todayCount / goal * 100)}%"></i></div></div>
+    <div class="chips" id="gl" style="margin-top:10px">${[10, 20, 30, 50].map(n => `<button class="chip ${n === goal ? "on" : ""}" data-v="${n}">${n} ביום</button>`).join("")}</div>
+    <h2>מצב הכרטיסים</h2>
+    <div class="stackbar">${parts.filter(p => p[1]).map(p => `<i class="${p[2]}" style="flex:${p[1]}"></i>`).join("")}</div>
+    <div class="legend">${parts.map(p => `<span><i class="${p[2]}"></i>${p[0]}: ${p[1]}</span>`).join("")}</div>
+    <h2>לפי נושא</h2>
+    ${topics.map(t => { const qs = Q.filter(q => q.topic === t), m = mastery(qs);
+      return `<div class="topic"><span class="t"><b>${esc(t)}</b><small>${m}% שליטה</small></span><span class="bar"><i style="width:${m}%"></i></span></div>`; }).join("")}
+    <h2>14 הימים האחרונים</h2>
+    <div class="days">${per.map((n, i) => `<div class="day ${n >= goal ? "hit" : ""}" title="${fmt(days[i])}: ${n}"><i style="height:${n ? Math.max(6, n / mx * 100) : 0}%"></i><span>${days[i].getDate()}</span></div>`).join("")}</div>
+    <h2>מבחנים אחרונים</h2>
+    ${quizzes.length ? quizzes.map(e => `<div class="row"><span>${fmt(e.t)}</span><span>${e.meta && e.meta.total ? `${e.meta.right} מתוך ${e.meta.total}` : ""}</span><b>${Math.round(e.score)}</b></div>`).join("") : `<p class="sub">עוד לא נעשו מבחנים.</p>`}
+    <h2>שיאים במשחקים</h2>
+    <div class="row"><span>התאמה</span><b>${bestOf("match")}</b></div>
+    <div class="row"><span>מרוץ נגד השעון</span><b>${bestOf("race")}</b></div>`;
+  view.querySelectorAll("#gl .chip").forEach(b => b.onclick = () => { S.setGoal(+b.dataset.v); progress(); });
 }
 
 boot();

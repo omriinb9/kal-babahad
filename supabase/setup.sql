@@ -180,7 +180,7 @@ begin
   return json_build_object(
     'users', (select coalesce(json_agg(u order by u.created_at), '[]') from (select id, name, email, created_at, last_seen from app_users) u),
     'events', (select coalesce(json_agg(e order by e.created_at), '[]') from (select user_id, kind, question_id, ok, ms, score, meta, created_at from events) e),
-    'questions', (select coalesce(json_agg(q order by q.sort), '[]') from (select id, num, topic, q, a, sort from questions where active) q)
+    'questions', (select coalesce(json_agg(r order by r.sort), '[]') from (select id, num, topic, q, a, sort from questions where active) r)
   );
 end $$;
 

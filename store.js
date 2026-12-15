@@ -4,8 +4,11 @@ window.Store = (() => {
   const CFG = window.KB_CONFIG || {};
   const ONLINE = !!(CFG.url && CFG.key);
   const KEY = "kalbabahad.v2";
-  let mem = { user: null, cards: {}, outbox: [] };
-  let questions = [];
+  const DAY = 864e5;
+  // חזרה חכמה (לייטנר): קופסה 0 = צריך חזרה עכשיו, 1/2/3 = חזרה בעוד 1/3/7 ימים
+  const GAP = [0, 1, 3, 7];
+  let mem = { user: null, cards: {}, outbox: [], goal: 20 };
+  let questions = [], history = [];
   try { const s = localStorage.getItem(KEY); if (s) mem = Object.assign(mem, JSON.parse(s)); } catch (e) {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} };
 
@@ -19,19 +22,23 @@ window.Store = (() => {
     const txt = await r.text();
     let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
     if (!r.ok) {
-      const m = ((data && (data.message || data.hint)) || "").match(/bad_code|bad_name|bad_pin|wrong_pin|bad_user|bad_admin/);
-      const err = new Error(m ? m[0] : "network"); err.code = m ? m[0] : "network"; throw err;
+      const m = ((data && (data.message || data.hint)) || "").match(/bad_code|bad_name|bad_pin|wrong_pin|bad_user|bad_admin|bad_key/);
+      const code = m ? m[0] : r.status === 404 ? "missing" : "network";
+      const err = new Error(code); err.code = code; throw err;
     }
     return data;
   }
 
-  const blank = () => ({ seen: 0, known: 0, unknown: 0, last: 0, streak: 0 });
+  const blank = () => ({ seen: 0, known: 0, unknown: 0, last: 0, box: 0, due: 0 });
   function apply(c, ok, t) {
     c = Object.assign(blank(), c);
     c.seen++; ok ? c.known++ : c.unknown++;
-    c.streak = ok ? c.streak + 1 : 0; c.last = t;
+    c.box = ok ? Math.min(3, c.box + 1) : 0;
+    c.due = t + GAP[c.box] * DAY; c.last = t;
     return c;
   }
+  const norm = e => ({ kind: e.kind, question_id: e.question_id, ok: e.ok, ms: e.ms, score: e.score == null ? null : +e.score,
+    meta: e.meta || {}, t: e.t || Date.parse(e.created_at) });
 
   let flushing = false;
   async function flush() {
@@ -50,17 +57,24 @@ window.Store = (() => {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
   window.addEventListener("online", flush);
 
+  function push(ev) {
+    mem.outbox.push(ev); history.push(norm(ev));
+    if (!ONLINE && mem.outbox.length > 3000) mem.outbox = mem.outbox.slice(-3000);
+    save();
+  }
+
   return {
     online: ONLINE,
+    rpc,
     user: () => mem.user,
     questions: () => questions,
+    history: () => history,
 
-    // כניסה או הרשמה. מחזיר את המשתמש או זורק שגיאה עם code.
-    async join({ code, name, pin, email, force }) {
+    async join({ code, name, pin, email }) {
       if (!ONLINE) {
         mem.user = { id: "demo", token: "", name, email };
       } else {
-        const u = await rpc("app_join", { p_code: code, p_name: name, p_pin: pin, p_email: email || "", p_force: !!force });
+        const u = await rpc("app_join", { p_code: code, p_name: name, p_pin: pin, p_email: email || "" });
         mem.user = { id: u.id, token: u.token, name: u.name, email: u.email };
         mem.cards = {}; mem.outbox = [];
       }
@@ -68,35 +82,41 @@ window.Store = (() => {
       return mem.user;
     },
 
-    // טעינת שאלות והתקדמות מהשרת אחרי כניסה
+    // טעינת שאלות והיסטוריה מהשרת, ושחזור מצב החזרה החכמה מתוכה
     async load() {
-      if (!ONLINE) { questions = window.QUESTIONS || []; return; }
-      const [qs, evs] = await Promise.all([
-        rpc("app_questions", { p_user: mem.user.id, p_token: mem.user.token }),
-        rpc("app_my_events", { p_user: mem.user.id, p_token: mem.user.token })
-      ]);
-      questions = (qs || []).map(q => Object.assign(q, { wrong: Array.isArray(q.wrong) ? q.wrong : [] }));
+      if (!ONLINE) {
+        questions = window.QUESTIONS || [];
+        history = mem.outbox.map(norm);
+      } else {
+        const a = { p_user: mem.user.id, p_token: mem.user.token };
+        const [qs, evs] = await Promise.all([
+          rpc("app_questions", a),
+          rpc("app_my_history", a).catch(e => e.code === "missing" ? rpc("app_my_events", a) : Promise.reject(e))
+        ]);
+        questions = (qs || []).map(q => Object.assign(q, { wrong: Array.isArray(q.wrong) ? q.wrong : [] }));
+        history = (evs || []).map(norm).concat(mem.outbox.map(norm));
+      }
       const cards = {};
-      for (const e of evs || []) if (e.kind === "card" && e.question_id) cards[e.question_id] = apply(cards[e.question_id], e.ok, Date.parse(e.created_at));
-      for (const e of mem.outbox) if (e.kind === "card") cards[e.question_id] = apply(cards[e.question_id], e.ok, e.t);
+      for (const e of history) if (e.kind === "card" && e.question_id) cards[e.question_id] = apply(cards[e.question_id], e.ok, e.t);
       mem.cards = cards; save();
     },
 
     async logout() {
       for (let i = 0; i < 5 && ONLINE && mem.outbox.length; i++) { await flush(); if (mem.outbox.length) await new Promise(r => setTimeout(r, 400)); }
-      mem = { user: null, cards: {}, outbox: [] }; questions = []; save();
+      mem = { user: null, cards: {}, outbox: [], goal: mem.goal }; questions = []; history = []; save();
     },
     card: id => mem.cards[id] || blank(),
-    isKnown: id => (mem.cards[id] || {}).streak > 0,
+    isKnown: id => (mem.cards[id] || {}).box > 0,
+    isDue: id => { const c = mem.cards[id]; return !!c && c.due <= Date.now(); },
     answer(id, ok, ms) {
       const t = Date.now();
       mem.cards[id] = apply(mem.cards[id], ok, t);
-      mem.outbox.push({ kind: "card", question_id: id, ok, ms, t });
-      if (!ONLINE && mem.outbox.length > 2000) mem.outbox = mem.outbox.slice(-2000);
-      save();
+      push({ kind: "card", question_id: id, ok, ms, t });
       if (mem.outbox.length >= 10) flush();
     },
-    log(kind, data) { mem.outbox.push(Object.assign({ kind, t: Date.now() }, data)); save(); flush(); },
+    log(kind, data) { push(Object.assign({ kind, t: Date.now() }, data)); flush(); },
+    goal: () => mem.goal || 20,
+    setGoal(n) { mem.goal = n; save(); },
     flush
   };
 })();
