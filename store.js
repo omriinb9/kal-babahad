@@ -82,7 +82,10 @@ window.Store = (() => {
       mem.cards = cards; save();
     },
 
-    logout() { flush(); mem = { user: null, cards: {}, outbox: [] }; save(); },
+    async logout() {
+      for (let i = 0; i < 5 && ONLINE && mem.outbox.length; i++) { await flush(); if (mem.outbox.length) await new Promise(r => setTimeout(r, 400)); }
+      mem = { user: null, cards: {}, outbox: [] }; questions = []; save();
+    },
     card: id => mem.cards[id] || blank(),
     isKnown: id => (mem.cards[id] || {}).streak > 0,
     answer(id, ok, ms) {

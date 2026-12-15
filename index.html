@@ -6,6 +6,12 @@
 <title>קל בבה״ד</title>
 <meta name="claude:search" content="אפליקציית לימוד בעברית בכרטיסיות, בנויה לטלפון. המשתמש נכנס עם שמו, הופך כרטיסיות בהקשה ומחליק ימינה לתשובה שהוא יודע ושמאלה לתשובה שעוד לא. עיצוב לבן ואדום עם כרטיסים מעוגלים וסרגל ניווט תחתון, בדומה לאפליקציות שינון.">
 <meta name="theme-color" content="#D62828">
+<link rel="icon" type="image/png" sizes="64x64" href="img/icon-64.png">
+<link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-title" content="קל בבה״ד">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -14,8 +20,8 @@
 <body>
 <div id="app">
   <header class="top">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><b>קל בבה״ד</b></div>
-    <button id="userBtn" class="user" hidden></button>
+    <div class="brand"><img class="logo" src="img/icon-128.png" alt="" width="34" height="34"><b>קל בבה״ד</b></div>
+    <div class="acct"><button id="userBtn" class="user" hidden></button><button id="logoutBtn" class="user out" hidden>התנתקות</button></div>
   </header>
   <main id="view"><p class="loading">טוען…</p></main>
   <nav id="tabs" class="tabs" hidden>
