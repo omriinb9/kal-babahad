@@ -12,7 +12,8 @@ window.Store = (() => {
   async function rpc(fn, args) {
     const r = await fetch(`${CFG.url}/rest/v1/rpc/${fn}`, {
       method: "POST",
-      headers: { apikey: CFG.key, Authorization: `Bearer ${CFG.key}`, "Content-Type": "application/json" },
+      headers: Object.assign({ apikey: CFG.key, "Content-Type": "application/json" },
+        CFG.key.startsWith("sb_") ? {} : { Authorization: `Bearer ${CFG.key}` }),
       body: JSON.stringify(args)
     });
     const txt = await r.text();
