@@ -57,7 +57,7 @@ h2{font-size:20px;margin:22px 0 10px}
 .chip.on{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
 
 /* login */
-.hero{background:var(--red);color:#fff;border-radius:28px;padding:28px 22px 24px;margin:6px 0 22px;position:relative;overflow:hidden;min-height:38vh;display:flex;flex-direction:column;justify-content:flex-end}
+.hero{background:var(--red);color:#fff;border-radius:28px;padding:28px 22px 24px;margin:6px 0 22px;position:relative;overflow:hidden;min-height:28vh;display:flex;flex-direction:column;justify-content:flex-end}
 .hero h1{font-size:44px;margin:0}
 .hero p{margin:6px 0 0;opacity:.92;font-size:17px}
 .stack3{position:absolute;top:22px;inset-inline-start:22px;width:120px;height:120px}
@@ -128,4 +128,5 @@ label{display:block;font-weight:600;margin:14px 0 6px}
 .toast{position:fixed;bottom:96px;left:50%;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:15px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.err{color:var(--red-d);background:var(--red-soft);border-radius:12px;padding:10px 12px;font-size:15px;margin:0 0 12px}
 [hidden]{display:none!important}

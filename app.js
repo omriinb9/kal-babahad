@@ -1,10 +1,9 @@
 {
-const Q = window.QUESTIONS || [];
 const S = window.Store;
+let Q = [], topics = [];
 const $ = s => document.querySelector(s);
 const view = $("#view");
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const topics = [...new Set(Q.map(q => q.topic))];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let toastT;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); };
@@ -33,6 +32,13 @@ $("#userBtn").addEventListener("click", () => {
 });
 
 /* ---------- כניסה ---------- */
+const ERR = {
+  bad_code: "קוד הקורס שגוי. בקש אותו ממי ששלח לך את הקישור.",
+  bad_name: "צריך לכתוב שם.",
+  bad_pin: "הקוד האישי צריך להיות 4 עד 8 ספרות.",
+  wrong_pin: "כבר יש משתמש בשם הזה עם קוד אישי אחר. אם זה אתה, בדוק את הקוד. אם אתה משתמש אחר, הוסף משהו לשם (למשל שם משפחה).",
+  network: "אין חיבור לשרת כרגע. בדוק את האינטרנט ונסה שוב."
+};
 function login() {
   $("#tabs").hidden = true; $("#userBtn").hidden = true;
   view.innerHTML = `
@@ -42,22 +48,57 @@ function login() {
       <p>לומדים את החומר בכרטיסיות, חזרות, מבחנים ומשחקים.</p>
     </section>
     <form id="lf" novalidate>
-      <label for="nm">איך קוראים לך?</label>
-      <input id="nm" class="field" autocomplete="name" placeholder="שם מלא" required>
+      <label for="nm">שם מלא</label>
+      <input id="nm" class="field" autocomplete="name" placeholder="שם פרטי ושם משפחה">
+      <label for="pin">קוד אישי <span class="opt">(4 ספרות שתבחר ותזכור, לכניסה מכל מכשיר)</span></label>
+      <input id="pin" class="field" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="למשל 2580" dir="ltr">
+      ${S.online ? `<label for="cc">קוד הקורס</label>
+      <input id="cc" class="field" inputmode="numeric" autocomplete="off" placeholder="הקוד שקיבלת עם הקישור" dir="ltr">` : ""}
       <label for="em">אימייל <span class="opt">(רשות)</span></label>
       <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr">
       <div class="notice"><input type="checkbox" id="ok"><label for="ok" style="margin:0;font-weight:400">
-        ידוע לי שהאפליקציה שומרת את נתוני הלימוד שלי (זמן לימוד, תשובות וציונים) לצורך מעקב התקדמות ושיפור החומר.</label></div>
-      <button class="btn" id="go" disabled>בואו נתחיל</button>
+        ידוע לי שהאפליקציה שומרת את שמי ואת נתוני הלימוד שלי (זמן לימוד, תשובות וציונים) לצורך מעקב התקדמות ושיפור החומר.</label></div>
+      <p class="err" id="er" hidden></p>
+      <button class="btn" id="go" disabled>כניסה</button>
+      <p class="sub" style="margin-top:12px;font-size:14px;text-align:center">משתמש חוזר? אותו שם ואותו קוד אישי, וכל ההתקדמות שלך חוזרת.</p>
+      ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">מצב הדגמה: הנתונים נשמרים רק במכשיר הזה.</p>`}
     </form>`;
-  const nm = $("#nm"), ok = $("#ok"), go = $("#go");
-  const check = () => go.disabled = !(nm.value.trim().length > 1 && ok.checked);
-  nm.addEventListener("input", check); ok.addEventListener("change", check);
-  $("#lf").addEventListener("submit", e => {
+  const nm = $("#nm"), pin = $("#pin"), ok = $("#ok"), go = $("#go"), er = $("#er"), cc = $("#cc");
+  const check = () => go.disabled = !(nm.value.trim().length > 1 && /^[0-9]{4,8}$/.test(pin.value) && (!cc || cc.value.trim()) && ok.checked);
+  view.querySelectorAll("input").forEach(i => i.addEventListener("input", check));
+  ok.addEventListener("change", check);
+  let force = false;
+  $("#lf").addEventListener("submit", async e => {
     e.preventDefault(); if (go.disabled) return;
-    S.setUser({ name: nm.value.trim(), email: $("#em").value.trim(), joined: Date.now(), consent: true });
-    location.hash = "home"; route();
+    go.disabled = true; go.textContent = "נכנס…"; er.hidden = true;
+    try {
+      await S.join({ code: cc ? cc.value.trim() : "", name: nm.value.trim(), pin: pin.value, email: $("#em").value.trim(), force });
+      location.hash = "home"; await boot();
+    } catch (x) {
+      er.textContent = ERR[x.code] || ERR.network; er.hidden = false;
+      go.textContent = "כניסה"; check();
+      if (x.code === "wrong_pin" && !force) {
+        const nb = document.createElement("button"); nb.type = "button"; nb.className = "btn ghost"; nb.style.marginTop = "10px";
+        nb.textContent = "אני משתמש אחר, ליצור חשבון חדש בשם הזה";
+        nb.onclick = () => { force = true; nb.remove(); $("#lf").requestSubmit(); };
+        go.after(nb);
+      }
+    }
   });
+}
+
+async function boot() {
+  if (!S.user()) return route();
+  $("#tabs").hidden = true;
+  view.innerHTML = `<p class="loading">טוען את החומר…</p>`;
+  try { await S.load(); }
+  catch (x) {
+    if (!S.user()) return route();
+    view.innerHTML = `<div class="soon"><b>אין חיבור לשרת</b>בדוק את האינטרנט ונסה שוב.<br><br><button class="btn" id="rt">לנסות שוב</button></div>`;
+    $("#rt").onclick = boot; return;
+  }
+  Q = S.questions(); topics = [...new Set(Q.map(q => q.topic))];
+  route();
 }
 
 /* ---------- בית ---------- */
@@ -82,7 +123,7 @@ function home() {
         <span class="t"><b>${esc(t)}</b><small>${k} מתוך ${qs.length} כרטיסים</small></span>
         <span class="bar"><i style="width:${Math.round(k / qs.length * 100)}%"></i></span></button>`;
     }).join("")}
-    <p class="sub" style="margin-top:14px;font-size:13px">השאלות כרגע הן שאלות לדוגמה.</p>`;
+    ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">מצב הדגמה עם שאלות לדוגמה.</p>`}`;
   $("#start").onclick = () => { pick = "all"; location.hash = "cards"; };
   view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = b.dataset.t; location.hash = "cards"; });
 }
@@ -229,5 +270,5 @@ function soon(tab) {
   view.innerHTML = `<div class="soon"><b>${names[0]}</b>${names[1]}<br>בקרוב.</div>`;
 }
 
-route();
+boot();
 }
