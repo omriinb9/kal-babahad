@@ -84,7 +84,7 @@ const ERR = {
   bad_code: "קוד הכיתה שגוי. את הקוד מקבלים מהמפקד שלכם.",
   bad_name: "יש לכתוב שם מלא (לפחות שתי אותיות).",
   bad_email: "כתובת האימייל לא תקינה.",
-  email_taken: "האימייל הזה כבר רשום. אפשר להיכנס עם הסיסמה שלו, או ללחוץ על \"שכחתי סיסמה\".",
+  email_taken: "האימייל הזה כבר רשום. אפשר להיכנס עם הסיסמה שלו.",
   bad_login: "האימייל או הסיסמה שגויים.",
   unconfirmed: "האימייל עוד לא אושר. כדאי לבדוק את תיבת הדואר (גם בספאם) וללחוץ על הקישור.",
   weak_password: "הסיסמה חלשה מדי. כדאי לבחור סיסמה של 8 תווים לפחות.",
@@ -123,8 +123,7 @@ function authScreen(mode, note) {
       <label for="pw">סיסמה</label>
       <input id="pw" class="field" type="password" autocomplete="current-password" dir="ltr">
       <p class="err" id="er" hidden></p>
-      <button class="btn" id="go" style="margin-top:14px">כניסה</button>
-      <p class="sub" style="margin-top:12px;text-align:center"><a href="#" class="link" id="fg">שכחתי סיסמה</a></p>`,
+      <button class="btn" id="go" style="margin-top:14px">כניסה</button>`,
     up: `<label for="nm">שם מלא</label>
       <input id="nm" class="field" autocomplete="name" placeholder="שם פרטי ושם משפחה">
       <label for="em">אימייל</label>
