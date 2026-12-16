@@ -1,0 +1,32 @@
+# שומר על פרויקט ה-Supabase החינמי פעיל: פנייה קלה אחת למסד כל 3 ימים.
+# הפרויקט מושהה רק אחרי 7 ימים בלי פעילות, ולכן מרווח של עד 3 ימים בטוח.
+# הפנייה היא קריאה בלבד (class_lookup עם קוד שלא קיים) ולא יוצרת נתונים.
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: config.js
+          sparse-checkout-cone-mode: false
+      - name: Query the database
+        run: |
+          URL=$(sed -n 's/.*url: *"\([^"]*\)".*/\1/p' config.js)
+          KEY=$(sed -n 's/.*key: *"\([^"]*\)".*/\1/p' config.js)
+          echo "ping ${URL}"
+          code=$(curl -sS -m 30 -o /tmp/out -w '%{http_code}' -X POST "$URL/rest/v1/rpc/class_lookup" \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            -H "Content-Type: application/json" -d '{"p_code":"keepalive"}')
+          echo "status ${code}"; cat /tmp/out; echo
+          [ "$code" = "200" ]
