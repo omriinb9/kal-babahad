@@ -1,0 +1,31 @@
+/* חוזקות וחולשות (sw-). אותה שפה עיצובית כמו styles.css: טוקנים מ-:root בלבד, אדום הוא האות היחיד. */
+.sw-sum{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sw-sum>div{background:var(--soft);border-radius:var(--r-md);padding:16px 14px;text-align:center;display:flex;flex-direction:column;gap:2px;box-shadow:inset 0 0 0 1px var(--line)}
+.sw-sum b{font-size:32px;color:var(--red);line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.sw-sum span{font-size:13px;color:var(--mute)}
+.sw-empty{background:var(--soft);color:var(--mute);border-radius:var(--r-md);padding:14px 16px;font-size:15px;box-shadow:inset 0 0 0 1px var(--line)}
+.sw-list{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.sw-item{background:var(--card);border:1px solid var(--line);border-radius:var(--r-md);padding:13px 15px;position:relative;overflow:hidden;padding-inline-start:22px;--bar:var(--line);box-shadow:var(--shadow-sm)}
+.sw-item p{margin:0 0 4px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.sw-item small{color:var(--mute);font-size:13px}
+.sw-good{--bar:var(--ok);background:var(--ok-soft)}
+.sw-bad{--bar:var(--red);background:var(--red-soft)}
+.sw-ans{color:var(--ok);font-weight:600}
+.sw-bad .sw-ans{color:var(--ink)}
+.sw-exp{font-weight:400!important;color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.sw-practice{margin-top:14px}
+.sw-bars{display:grid;gap:12px 28px;grid-template-columns:minmax(0,1fr)}
+.sw-row{display:flex;align-items:center;gap:12px}
+.sw-name{flex:1;font-size:15px;overflow-wrap:anywhere;line-height:1.4}
+.sw-bar{width:96px;height:10px;background:var(--soft);border-radius:99px;overflow:hidden;flex:none;box-shadow:inset 0 0 0 1px var(--line)}
+.sw-bar i{display:block;height:100%;background:var(--red);border-radius:99px}
+.sw-pct{width:46px;text-align:end;font-size:14px;flex:none;font-variant-numeric:tabular-nums}
+.sw-sub{padding-inline-start:16px}
+.sw-sub .sw-name{font-size:14px;color:var(--mute)}
+@media (min-width:768px){
+  .sw-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .sw-bars{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sw-bar{width:120px}
+  .sw-sum{max-width:520px}
+  .sw-practice{max-width:360px}
+}

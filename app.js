@@ -73,7 +73,7 @@ function login() {
       <p class="err" id="er" hidden></p>
       <button class="btn" id="go">כניסה</button>
       <p class="sub" style="margin-top:12px;font-size:14px;text-align:center">כניסה חוזרת: אותו שם ואותו קוד אישי, וכל ההתקדמות חוזרת.</p>
-      ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">מצב הדגמה: הנתונים נשמרים רק במכשיר הזה.</p>`}
+      ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה ולא במסד האמיתי." : "מצב הדגמה: הנתונים נשמרים רק במכשיר הזה."}</p>`}
       <p class="sub" style="text-align:center;font-size:13px"><a href="#admin" class="link">כניסת מנהל</a></p>
     </form>`;
   const nm = $("#nm"), pin = $("#pin"), ok = $("#ok"), go = $("#go"), er = $("#er"), cc = $("#cc");
@@ -150,7 +150,7 @@ function home() {
         <span class="t"><b>${esc(t)}</b><small>${cnt(qs.length, "כרטיס", "כרטיסים")}${dd ? ` · ${dd} לחזרה` : ""}</small></span>
         <span class="bar"><i style="width:${mastery(qs)}%"></i></span></button>`;
     }).join("")}
-    ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">מצב הדגמה עם שאלות לדוגמה.</p>`}`;
+    ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה." : "מצב הדגמה עם שאלות לדוגמה."}</p>`}`;
   $("#start").onclick = () => { pick = "all"; startSmart(); };
   view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = b.dataset.t; startSmart(); });
 }
@@ -323,6 +323,8 @@ function session(deck, saved) {
 
 /* ---------- עזרי שאלות אמריקאיות ---------- */
 function optionsFor(q, n = 4) {
+  // שאלות שנטענו מקובץ עם סדר אפשרויות קבוע (למשל "כל התשובות נכונות"): הסדר המקורי נשמר
+  if (q.pos != null && Array.isArray(q.wrong) && q.wrong.length) { const o = q.wrong.filter(Boolean); o.splice(Math.min(q.pos, o.length), 0, q.a); return o; }
   let wrong = (q.wrong || []).filter(Boolean);
   if (wrong.length < n - 1) {
     const pool = shuffle(Q.filter(x => x.id !== q.id && x.a !== q.a && !wrong.includes(x.a)));
@@ -507,8 +509,54 @@ function gameOver(title, pts, top, detail, again) {
   $("#ag").onclick = again; $("#gl").onclick = games;
 }
 
+/* ---------- חוזקות וחולשות ---------- */
+function swStats() {
+  const byId = new Map(Q.map(q => [q.id, q]));
+  const per = new Map();
+  S.history().filter(e => ANSWER_KINDS.includes(e.kind) && byId.has(e.question_id)).slice()
+    .sort((a, b) => (a.t || 0) - (b.t || 0)).forEach(e => {
+      const r = per.get(e.question_id) || { q: byId.get(e.question_id), n: 0, ok: 0, last: false };
+      r.n++; if (e.ok) r.ok++; r.last = !!e.ok; per.set(e.question_id, r);
+    });
+  const rows = [...per.values()].map(r => Object.assign(r, { rate: r.ok / r.n }));
+  const weak = rows.filter(r => r.rate < 0.6 || !r.last).sort((a, b) => a.rate - b.rate || a.n - b.n);
+  const strong = rows.filter(r => !weak.includes(r) && r.n >= 2 && r.rate >= 0.8).sort((a, b) => b.rate - a.rate || b.n - a.n);
+  const quiz = S.history().filter(e => e.kind === "quiz" && byId.has(e.question_id));
+  return { rows, weak, strong, quizN: quiz.length, quizPct: quiz.length ? Math.round(quiz.filter(e => e.ok).length / quiz.length * 100) : 0 };
+}
+function swGroups(rows) {
+  const tp = new Map();
+  rows.forEach(r => {
+    const t = r.q.topic || "", st = r.q.subtopic || "";
+    const g = tp.get(t) || { n: 0, ok: 0, subs: new Map() };
+    g.n += r.n; g.ok += r.ok;
+    if (st) { const s = g.subs.get(st) || { n: 0, ok: 0 }; s.n += r.n; s.ok += r.ok; g.subs.set(st, s); }
+    tp.set(t, g);
+  });
+  return tp;
+}
+const swBar = (name, n, ok, sub) => { const p = Math.round(ok / n * 100);
+  return `<div class="sw-row ${sub ? "sw-sub" : ""}"><span class="sw-name">${esc(name)}</span><span class="sw-bar"><i style="width:${p}%"></i></span><b class="sw-pct">${p}%</b></div>`; };
+function swHtml(st) {
+  const pc = r => Math.round(r.rate * 100) + "%";
+  if (!st.rows.length) return `<h2>חוזקות וחולשות</h2><div class="sw-empty">עוד אין מספיק נתונים. ענו על כמה שאלות במבחן, בכרטיסים או במשחקים, וכאן יופיע מה כבר חזק אצלכם ומה כדאי לחזק.</div>`;
+  const tp = swGroups(st.rows), nSub = [...tp.values()].reduce((a, g) => a + g.subs.size, 0);
+  const bars = tp.size > 1 || nSub > 1 ? `<h2>הצלחה לפי נושא</h2><div class="sw-bars">${[...tp].map(([t, g]) =>
+    swBar(t, g.n, g.ok) + (g.subs.size ? [...g.subs].map(([s, x]) => swBar(s, x.n, x.ok, true)).join("") : "")).join("")}</div>` : "";
+  return `<h2>חוזקות וחולשות</h2>
+    <div class="sw-sum"><div><b>${st.quizN ? st.quizPct + "%" : "-"}</b><span>הצלחה במבחנים</span></div><div><b>${st.quizN}</b><span>תשובות במבחנים</span></div></div>
+    <h2>חוזקות</h2>
+    ${st.strong.length ? `<ul class="sw-list">${st.strong.map(r => `<li class="sw-item sw-good"><p>${esc(r.q.q)}</p><small>${pc(r)} הצלחה, ${r.n} תשובות</small></li>`).join("")}</ul>`
+      : `<div class="sw-empty">עוד אין שאלות שנענו נכון בעקביות. צריך לפחות שתי תשובות ושיעור הצלחה של 80% ומעלה.</div>`}
+    <h2>חולשות</h2>
+    ${st.weak.length ? `<ul class="sw-list">${st.weak.map(r => `<li class="sw-item sw-bad"><p>${esc(r.q.q)}</p><p class="sw-ans">התשובה הנכונה: ${esc(r.q.a)}</p>${r.q.exp ? `<p class="sw-exp">${esc(r.q.exp)}</p>` : ""}<small>${pc(r)} הצלחה, ${r.n} תשובות</small></li>`).join("")}</ul>
+      <button class="btn sw-practice" id="swp">תרגל את החולשות</button>` : `<div class="sw-empty">אין כרגע חולשות. כל הכבוד!</div>`}
+    ${bars}`;
+}
+
 /* ---------- התקדמות ---------- */
 function progress() {
+  const sw = swStats();
   const act = activity(), h = S.history(), goal = S.goal();
   const box = [0, 0, 0, 0], fresh = Q.filter(q => !S.card(q.id).seen).length;
   Q.forEach(q => { const c = S.card(q.id); if (c.seen) box[c.box]++; });
@@ -530,6 +578,7 @@ function progress() {
     <div class="goal"><div class="goalt"><b>${Math.min(act.todayCount, goal)} מתוך ${goal}</b><span>${act.todayCount >= goal ? "היעד הושג!" : `עוד ${goal - act.todayCount}`}</span></div>
       <div class="bar"><i style="width:${Math.min(100, act.todayCount / goal * 100)}%"></i></div></div>
     <div class="chips" id="gl" style="margin-top:10px">${[10, 20, 30, 50].map(n => `<button class="chip ${n === goal ? "on" : ""}" data-v="${n}">${n} ביום</button>`).join("")}</div>
+    ${swHtml(sw)}
     <h2>מצב הכרטיסים</h2>
     <div class="stackbar">${parts.filter(p => p[1]).map(p => `<i class="${p[2]}" style="flex:${p[1]}"></i>`).join("")}</div>
     <div class="legend">${parts.map(p => `<span><i class="${p[2]}"></i>${p[0]}: ${p[1]}</span>`).join("")}</div>
@@ -544,6 +593,7 @@ function progress() {
     <div class="row"><span>התאמה</span><b>${bestOf("match")}</b></div>
     <div class="row"><span>מרוץ נגד השעון</span><b>${bestOf("race")}</b></div>`;
   view.querySelectorAll("#gl .chip").forEach(b => b.onclick = () => { S.setGoal(+b.dataset.v); progress(); });
+  const swp = $("#swp"); if (swp) swp.onclick = () => quizRun(shuffle(sw.weak.map(r => r.q)));
 }
 
 boot();
