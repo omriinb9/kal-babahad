@@ -1,46 +1,164 @@
-// מסך ניהול: נכנסים עם סיסמת מנהל. כל החישובים נעשים כאן מתוך admin_data.
+// מסך ניהול: מפקדים (הכיתות שלהם) ומנהל-על (כל הכיתות, מפקדים ושאלות).
+// ההרשאות נאכפות בשרת. כאן רק מציגים מה שמותר.
 window.KBAdmin = (view, { esc, $, toast, S }) => {
-  const PWK = "kb.adminpw";
-  let pw = ""; try { pw = sessionStorage.getItem(PWK) || ""; } catch (e) {}
   const DAY = 864e5;
   const fmtD = t => new Date(t).toLocaleDateString("he-IL", { day: "numeric", month: "numeric", year: "2-digit" });
   const fmtDT = t => new Date(t).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const ANS = ["card", "quiz", "game"];
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+  const MSG = { forbidden: "אין הרשאה לפעולה הזאת.", bad_name: "השם קצר מדי.", bad_user: "המשתמש לא נמצא.", bad_class: "הכיתה לא נמצאה.",
+    bad_question: "חסר טקסט שאלה, תשובה נכונה או לפחות תשובה שגויה אחת.", not_signed_in: "ההתחברות פגה. יש להיכנס מחדש.", network: "הפעולה נכשלה. כדאי לבדוק את החיבור ולנסות שוב." };
+  const SKEY = "kb.mgclass";
+  const isSuper = S.user() && S.user().role === "super";
+  let classes = [], tab = "classes", selClass = null;
+  try { selClass = sessionStorage.getItem(SKEY); } catch (e) {}
+  const run = async (fn, args, ok) => { try { const r = await S.rpc(fn, args); if (ok) toast(ok); return { r }; } catch (e) { toast(MSG[e.code] || MSG.network); return null; } };
 
-  if (!S.online && !S.preview) { view.innerHTML = `<div class="soon"><b>מסך ניהול</b>זמין רק כשהאפליקציה מחוברת לשרת.</div>`; return; }
-  if (pw) load(); else form();
-
-  function form(msg) {
+  shell();
+  function shell() {
     view.innerHTML = `
-      <h1>כניסת מנהל</h1>
-      <p class="sub">נתוני הלימוד של כל המשתמשים, השאלות הקשות וייצוא לאקסל.</p>
-      <form id="af" novalidate>
-        <label for="apw">סיסמת מנהל</label>
-        <input id="apw" class="field" type="password" autocomplete="current-password" dir="ltr">
-        <p class="err" id="aer" ${msg ? "" : "hidden"}>${msg ? esc(msg) : ""}</p>
-        <button class="btn" id="ago" style="margin-top:14px">כניסה</button>
-      </form>
-      <p class="sub" style="text-align:center;margin-top:16px"><a href="#home" class="link">חזרה לאפליקציה</a></p>`;
-    $("#apw").focus();
-    $("#af").addEventListener("submit", e => {
-      e.preventDefault(); pw = $("#apw").value; if (!pw) return;
-      $("#ago").disabled = true; $("#ago").textContent = "בודק…"; load();
-    });
+      <div class="adminhead"><h1>ניהול</h1><a class="chip" href="#home" style="text-decoration:none;display:inline-flex;align-items:center">חזרה לאפליקציה</a></div>
+      <div class="adm-tabs" role="tablist">
+        <button class="adm-tab" role="tab" data-g="classes">כיתות</button>
+        ${isSuper ? `<button class="adm-tab" role="tab" data-g="people">מפקדים</button><button class="adm-tab" role="tab" data-g="questions">שאלות</button>` : ""}
+      </div>
+      <div id="mg"><p class="loading">טוען…</p></div>`;
+    view.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { tab = b.dataset.g; go(); });
+    go();
+  }
+  async function go() {
+    view.querySelectorAll("[data-g]").forEach(b => b.setAttribute("aria-selected", b.dataset.g === tab));
+    const mg = $("#mg"); mg.innerHTML = `<p class="loading">טוען…</p>`;
+    const r = await run("cmd_classes");
+    if (!r) { mg.innerHTML = `<div class="soon"><b>אין חיבור לשרת</b>כדאי לבדוק את החיבור ולנסות שוב.<br><br><button class="btn" id="rt">לנסות שוב</button></div>`; $("#rt").onclick = go; return; }
+    classes = r.r || [];
+    ({ classes: classesTab, people: peopleTab, questions: questionsTab })[tab](mg);
   }
 
-  async function load() {
-    if (!view.querySelector("#af")) view.innerHTML = `<p class="loading">טוען נתונים…</p>`;
-    let d;
-    try { d = await S.rpc("admin_data", { p_pw: pw }); }
-    catch (e) {
-      try { sessionStorage.removeItem(PWK); } catch (x) {}
-      return form(e.code === "bad_admin" ? "סיסמת המנהל שגויה." : "אין חיבור לשרת כרגע.");
-    }
-    try { sessionStorage.setItem(PWK, pw); } catch (e) {}
-    render(d);
+  /* ---------- כיתות ---------- */
+  function classesTab(mg) {
+    if (!classes.find(c => c.id === selClass)) selClass = classes.length ? classes[0].id : null;
+    const cl = classes.find(c => c.id === selClass);
+    mg.innerHTML = `
+      <div class="chips" id="cc">${classes.map(c => `<button class="chip ${c.id === selClass ? "on" : ""}" data-c="${esc(c.id)}">${esc(c.name)} <small>(${c.members})</small></button>`).join("")}
+        <button class="chip" id="newc">+ כיתה חדשה</button></div>
+      <form id="ncf" class="inrow" hidden><input id="ncn" class="field" placeholder="שם הכיתה, למשל פלוגה ג׳" maxlength="60"><button class="btn">יצירה</button></form>
+      ${cl ? classPanel(cl) : `<div class="soon"><b>עוד אין כיתות</b>אפשר ליצור כיתה חדשה, ואז לשלוח לחניכים את הקוד שלה.</div>`}
+      <div id="stats"></div>`;
+    mg.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { selClass = b.dataset.c; try { sessionStorage.setItem(SKEY, selClass); } catch (e) {} classesTab(mg); });
+    $("#newc").onclick = () => { $("#ncf").hidden = false; $("#ncn").focus(); };
+    $("#ncf").onsubmit = async e => {
+      e.preventDefault(); const n = $("#ncn").value.trim(); if (n.length < 2) return toast(MSG.bad_name);
+      const r = await run("cmd_create_class", { p_name: n }, "הכיתה נוצרה"); if (r) { selClass = r.r.id; go(); }
+    };
+    if (!cl) return;
+    $("#cname").onclick = async () => { const n = prompt("שם חדש לכיתה", cl.name); if (n && n.trim() !== cl.name) { if (await run("cmd_rename_class", { p_class: cl.id, p_name: n }, "השם עודכן")) go(); } };
+    $("#ccopy").onclick = async () => { try { await navigator.clipboard.writeText(cl.join_code); toast("הקוד הועתק"); } catch (e) { toast("הקוד: " + cl.join_code); } };
+    $("#cnew").onclick = async () => {
+      const b = $("#cnew"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "ללחוץ שוב: הקוד הישן יפסיק לעבוד"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "קוד חדש"; }, 5000); return; }
+      if (await run("cmd_new_code", { p_class: cl.id }, "נוצר קוד חדש")) go();
+    };
+    loadStats(cl);
   }
+  function classPanel(cl) {
+    return `<div class="mgpanel">
+      <div><small>כיתה</small><b>${esc(cl.name)}</b><button class="chip" id="cname">שינוי שם</button></div>
+      <div><small>קוד הצטרפות לחניכים</small><b class="mgcode" dir="ltr">${esc(cl.join_code)}</b><button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button></div>
+      <div><small>מפקדים</small><b>${cl.commanders.length ? cl.commanders.map(m => esc(m.name)).join(", ") : "אין"}</b></div>
+    </div>`;
+  }
+  async function loadStats(cl) {
+    const box = $("#stats"); box.innerHTML = `<p class="loading">טוען נתונים…</p>`;
+    const r = await run("cmd_class_data", { p_class: cl.id });
+    if (!r) { box.innerHTML = `<p class="sub">הטעינה נכשלה.</p>`; return; }
+    if (selClass !== cl.id) return;
+    if (!(r.r.users || []).length) { box.innerHTML = `<div class="soon"><b>עוד אין חניכים בכיתה</b>שולחים להם את הקישור לאפליקציה ואת קוד הכיתה <b dir="ltr" style="display:inline">${esc(cl.join_code)}</b>.</div>`; return; }
+    render(r.r, cl, box, go);
+  }
+
+  /* ---------- מפקדים (מנהל-על) ---------- */
+  async function peopleTab(mg) {
+    mg.innerHTML = `<p class="sub">כאן ממנים מפקדים. מי שנרשם עם קוד כיתה הוא חניך, ואפשר למנות אותו למפקד של אותה כיתה, או להוסיף אותו גם לכיתות נוספות.</p>
+      <input id="ps" class="field adm-search" type="search" placeholder="חיפוש לפי שם או אימייל" aria-label="חיפוש אדם">
+      <div id="pl"></div>`;
+    let t; const load = async () => {
+      const r = await run("adm_people", { p_q: $("#ps").value }); if (!r) return;
+      const rows = r.r || [], cmdOf = id => classes.filter(c => c.commanders.some(m => m.id === id));
+      $("#pl").innerHTML = rows.length ? rows.map(p => `<div class="mgperson" data-id="${esc(p.id)}">
+        <div><b>${esc(p.name)}</b> <small>${ROLE[p.role]}</small><br><small dir="ltr">${esc(p.email)}</small>${p.class_name ? `<br><small>כיתה: ${esc(p.class_name)}</small>` : ""}
+        ${p.role !== "trainee" ? `<div class="chips">${cmdOf(p.id).map(c => `<button class="chip on" data-rm="${esc(c.id)}" title="הסרה">${esc(c.name)} ✕</button>`).join("")}</div>` : ""}</div>
+        <div class="mgact">
+          ${p.role === "trainee" ? `<button class="chip" data-role="commander">מינוי למפקד</button>` : ""}
+          ${p.role === "commander" ? `<select class="field" data-add aria-label="הוספה לכיתה"><option value="">הוספה לכיתה…</option>${classes.filter(c => !cmdOf(p.id).includes(c)).map(c => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("")}</select><button class="chip" data-role="trainee">החזרה לחניך</button>` : ""}
+        </div></div>`).join("") : `<p class="sub">לא נמצאו אנשים.</p>`;
+      $("#pl").querySelectorAll(".mgperson").forEach(el => {
+        const id = el.dataset.id, again = async (fn, args, ok) => { if (await run(fn, args, ok)) { classes = (await run("cmd_classes") || { r: classes }).r; load(); } };
+        el.querySelectorAll("[data-role]").forEach(b => b.onclick = () => again("adm_set_role", { p_user: id, p_role: b.dataset.role }, b.dataset.role === "commander" ? "מונה למפקד" : "הוחזר לחניך"));
+        el.querySelectorAll("[data-rm]").forEach(b => b.onclick = () => again("adm_remove_commander", { p_user: id, p_class: b.dataset.rm }, "הוסר"));
+        el.querySelectorAll("[data-add]").forEach(sel => sel.onchange = () => sel.value && again("adm_add_commander", { p_user: id, p_class: sel.value }, "נוסף"));
+      });
+    };
+    $("#ps").oninput = () => { clearTimeout(t); t = setTimeout(load, 250); };
+    load();
+  }
+
+  /* ---------- שאלות (מנהל-על) ---------- */
+  async function questionsTab(mg) {
+    const r = await run("adm_questions"); if (!r) { mg.innerHTML = `<p class="sub">הטעינה נכשלה.</p>`; return; }
+    const qs = r.r || []; let filt = "all", search = "";
+    mg.innerHTML = `<div class="inrow" style="margin-bottom:10px"><button class="btn" id="qnew" style="flex:1">שאלה חדשה</button></div>
+      <p class="sub">שאלה חדשה נשמרת כטיוטה, והחניכים רואים אותה רק אחרי פרסום.</p>
+      <div class="chips" id="qf">${[["all", "הכול"], ["draft", "טיוטות"], ["pub", "מפורסמות"]].map(f => `<button class="chip ${f[0] === "all" ? "on" : ""}" data-f="${f[0]}">${f[1]}</button>`).join("")}</div>
+      <input id="qs" class="field adm-search" type="search" placeholder="חיפוש בטקסט השאלה" aria-label="חיפוש שאלה">
+      <div id="ql"></div>`;
+    const list = () => {
+      const rs = qs.filter(q => (filt === "all" || (filt === "draft") === !q.published) && (!search || (q.q + q.a).includes(search)));
+      $("#ql").innerHTML = rs.length ? rs.map(q => `<div class="mgq" data-id="${esc(q.id)}">
+        <div><span class="badge ${q.published ? "pub" : "draft"}">${q.published ? "מפורסמת" : "טיוטה"}</span> <small>${esc(q.topic || "")}</small>
+          <p>${esc(q.q)}</p><small>תשובה: ${esc(q.a)}</small></div>
+        <div class="mgact"><button class="chip" data-a="edit">עריכה</button><button class="chip" data-a="pub">${q.published ? "ביטול פרסום" : "פרסום"}</button><button class="chip" data-a="del">מחיקה</button></div></div>`).join("") : `<p class="sub">אין שאלות להצגה.</p>`;
+      $("#ql").querySelectorAll(".mgq").forEach(el => {
+        const q = qs.find(x => x.id === el.dataset.id);
+        el.querySelector('[data-a="edit"]').onclick = () => edit(q);
+        el.querySelector('[data-a="pub"]').onclick = async () => { if (await run("adm_set_published", { p_id: q.id, p_pub: !q.published }, q.published ? "הפרסום בוטל" : "פורסמה")) questionsTab(mg); };
+        const d = el.querySelector('[data-a="del"]');
+        d.onclick = async () => {
+          if (d.dataset.sure !== "1") { d.dataset.sure = "1"; d.textContent = "לאישור"; setTimeout(() => { d.dataset.sure = ""; d.textContent = "מחיקה"; }, 4000); return; }
+          if (await run("adm_delete_question", { p_id: q.id }, "השאלה נמחקה")) questionsTab(mg);
+        };
+      });
+    };
+    $("#qf").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filt = b.dataset.f; $("#qf").querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b)); list(); });
+    $("#qs").oninput = e => { search = e.target.value.trim(); list(); };
+    $("#qnew").onclick = () => edit(null);
+    list();
+    function edit(q) {
+      const topics = [...new Set(qs.map(x => x.topic).filter(Boolean))];
+      mg.innerHTML = `<button class="chip adm-back" id="qback">חזרה לרשימה</button>
+        <h2 class="adm-title">${q ? "עריכת שאלה" : "שאלה חדשה"}</h2>
+        <form id="qf2" novalidate>
+          <label for="f-topic">נושא</label><input id="f-topic" class="field" list="tl" value="${esc(q ? q.topic : topics[0] || "")}"><datalist id="tl">${topics.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+          <label for="f-sub">תת־נושא <span class="opt">(רשות)</span></label><input id="f-sub" class="field" value="${esc(q ? q.subtopic : "")}">
+          <label for="f-q">השאלה</label><textarea id="f-q" class="field" rows="3">${esc(q ? q.q : "")}</textarea>
+          <label for="f-a">התשובה הנכונה</label><textarea id="f-a" class="field" rows="2">${esc(q ? q.a : "")}</textarea>
+          <label for="f-w">תשובות שגויות <span class="opt">(אחת בכל שורה, לפחות אחת)</span></label><textarea id="f-w" class="field" rows="4">${esc(q ? (q.wrong || []).join("\n") : "")}</textarea>
+          <label for="f-e">הסבר <span class="opt">(רשות, מוצג אחרי התשובה)</span></label><textarea id="f-e" class="field" rows="2">${esc(q ? q.exp : "")}</textarea>
+          <label for="f-h">רמז <span class="opt">(רשות)</span></label><input id="f-h" class="field" value="${esc(q ? q.hint : "")}">
+          <p class="err" id="qe" hidden></p>
+          <button class="btn" id="qsv" style="margin-top:14px">${q ? "שמירה" : "שמירה כטיוטה"}</button>
+        </form>`;
+      $("#qback").onclick = () => questionsTab(mg);
+      $("#qf2").onsubmit = async e => {
+        e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: $("#f-a").value,
+          wrong: $("#f-w").value.split("\n").map(x => x.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, level: q ? q.level : null };
+        if (row.q.trim().length < 2 || !row.a.trim() || !row.wrong.length) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
+        $("#qsv").disabled = true;
+        if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : "נשמרה כטיוטה. אפשר לפרסם מהרשימה")) questionsTab(mg); else $("#qsv").disabled = false;
+      };
+    }
+  }
+  const ROLE = { trainee: "חניך", commander: "מפקד", super: "מנהל-על" };
 
   function crunch(d) {
     const users = d.users || [], qs = d.questions || [];
@@ -86,12 +204,12 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
     };
   }
 
-  function render(d) {
+  function render(d, cl, box, reload) {
     const c = crunch(d), mx = Math.max(1, ...c.days.map(x => x.n));
-    view.innerHTML = `
-      <div class="adminhead"><h1>ניהול</h1><button class="chip" id="aout">יציאה</button></div>
+    c.cls = cl; c.box = box; c.reload = reload;
+    box.innerHTML = `
       <div class="stats s4">
-        <div class="stat"><b>${c.users.length}</b><span>משתמשים</span></div>
+        <div class="stat"><b>${c.users.length}</b><span>חניכים</span></div>
         <div class="stat"><b>${c.active7}</b><span>פעילים השבוע</span></div>
         <div class="stat"><b>${c.total}</b><span>תשובות</span></div>
         <div class="stat"><b>${c.acc}%</b><span>הצלחה</span></div>
@@ -104,32 +222,25 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       <div id="adm-main"></div>
       <h2>השאלות הקשות ביותר</h2>
       ${c.hard.length ? c.hard.slice(0, 10).map(h => `<div class="hard"><p>${esc(h.q.q)}</p><span class="bar"><i style="width:${h.acc}%"></i></span><small>${h.acc}% הצלחה מתוך ${h.n} ניסיונות</small></div>`).join("") : `<p class="sub">יופיעו כאן אחרי שלכל שאלה יהיו לפחות 3 תשובות.</p>`}
-      <h2>קוד הקורס</h2>
-      <p class="sub">קוד חדש מחליף את הקודם. מי שכבר נכנס ממשיך לעבוד כרגיל.</p>
-      <div class="inrow"><input id="ncode" class="field" inputmode="numeric" dir="ltr" placeholder="קוד חדש"><button class="btn" id="setc">שמירה</button></div>`;
+`;
     adm(c);
-    $("#aout").onclick = () => { try { sessionStorage.removeItem(PWK); } catch (e) {} location.hash = S.user() ? "home" : ""; };
-    $("#xls").onclick = () => exportXlsx(c);
-    $("#setc").onclick = async () => {
-      const v = $("#ncode").value.trim(); if (v.length < 4) return toast("קוד של 4 תווים לפחות");
-      try { await S.rpc("admin_set_secret", { p_pw: pw, p_key: "access_code", p_val: v }); toast("קוד הקורס עודכן"); $("#ncode").value = ""; }
-      catch (e) { toast("השמירה נכשלה"); }
-    };
+    box.querySelector("#xls").onclick = () => exportXlsx(c);
   }
 
   // ---------- סטטיסטיקה לפי משתתף ושאלה ----------
   const fmtSec = ms => ms == null ? "–" : (ms / 1000).toFixed(1).replace(/\.0$/, "") + " שנ׳";
   const dash = v => v == null ? "–" : v;
   function adm(c) {
+    const box = c.box;
     const st = { tab: "users", q: "", key: "last", dir: -1, sel: null };
-    const main = $("#adm-main");
+    const main = box.querySelector("#adm-main");
     const COLS = [
       ["name", "שם", "", r => r.name], ["ans", "תשובות", "", r => r.ans], ["acc", "הצלחה", "", r => r.ans ? r.acc : null],
       ["quizN", "מבחנים", "", r => r.quizN], ["quizAvg", "ציון ממוצע", "", r => r.quizAvg], ["quizLast", "ציון אחרון", "", r => r.quizLast],
       ["avgMs", "זמן ממוצע", "adm-wide", r => r.avgMs], ["last", "כניסה אחרונה", "", r => r.last]
     ];
-    const tabs = () => view.querySelectorAll(".adm-tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === st.tab));
-    view.querySelectorAll(".adm-tab").forEach(b => b.onclick = () => { st.tab = b.dataset.t; st.sel = null; draw(); });
+    const tabs = () => box.querySelectorAll(".adm-tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === st.tab));
+    box.querySelectorAll(".adm-tab").forEach(b => b.onclick = () => { st.tab = b.dataset.t; st.sel = null; draw(); });
     function draw() {
       tabs();
       if (st.tab === "qs") return drawQs();
@@ -183,6 +294,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       main.innerHTML = `
         <button class="chip adm-back" id="adm-back">חזרה לרשימה</button>
         <h2 class="adm-title">${esc(r.name)}</h2>
+        <p class="sub" dir="ltr" style="text-align:end">${esc(r.email || "")}</p>
         <div class="adm-kpis">
           <div class="stat"><b>${r.ans}</b><span>תשובות</span></div>
           <div class="stat"><b>${r.ans ? r.acc + "%" : "–"}</b><span>הצלחה</span></div>
@@ -198,6 +310,15 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
         <h2>פעילות לפי יום</h2>
         ${dkeys.length ? `<div class="adm-days">${dkeys.slice(0, 30).map(k => `<div class="adm-day"><span>${dl(k)}</span><span class="adm-bar"><i style="width:${r.byDay[k] / dmx * 100}%"></i></span><b>${r.byDay[k]}</b></div>`).join("")}</div>` : `<p class="sub">אין עדיין פעילות.</p>`}`;
       $("#adm-back").onclick = () => { st.sel = null; draw(); };
+      const rm = document.createElement("button");
+      rm.className = "btn ghost"; rm.style.marginTop = "28px"; rm.textContent = "הסרה מהכיתה";
+      rm.onclick = async () => {
+        if (rm.dataset.sure !== "1") { rm.dataset.sure = "1"; rm.textContent = "ללחוץ שוב לאישור: להסיר את " + r.name + " מהכיתה"; setTimeout(() => { rm.dataset.sure = ""; rm.textContent = "הסרה מהכיתה"; }, 5000); return; }
+        rm.disabled = true;
+        try { await S.rpc("cmd_remove_member", { p_user: r.id }); toast("החניך הוסר מהכיתה"); c.reload(); }
+        catch (e) { toast(MSG[e.code] || MSG.network); rm.disabled = false; }
+      };
+      main.appendChild(rm);
     }
     function chart(qz) {
       const W = 320, H = 150, L = 30, R = 10, T = 12, B = 24, n = qz.length;
@@ -222,13 +343,13 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
     });
   }
   async function exportXlsx(c) {
-    const b = $("#xls"); b.disabled = true; b.textContent = "מכין קובץ…";
+    const b = c.box.querySelector("#xls"); b.disabled = true; b.textContent = "מכין קובץ…";
     try {
       await lib();
       const names = Object.fromEntries(c.users.map(u => [u.id, u.name]));
       const KIND = { card: "כרטיסייה", quiz: "מבחן", game: "משחק", quiz_done: "סיום מבחן", game_done: "סיום משחק", session: "סיום סבב" };
       const sheets = {
-        "משתמשים": c.rows.map(r => ({ "שם": r.name, "אימייל": r.email, "הצטרפות": new Date(r.joined), "נראה לאחרונה": new Date(r.last),
+        "חניכים": c.rows.map(r => ({ "שם": r.name, "אימייל": r.email, "הצטרפות": new Date(r.joined), "נראה לאחרונה": new Date(r.last),
           "ימי פעילות": r.days, "תשובות": r.ans, "אחוז הצלחה": r.acc, "שליטה בחומר %": r.mastery, "דקות לימוד": r.mins,
           "מבחנים": r.quizN, "ממוצע מבחנים": r.quizAvg })),
         "משתתפים": c.rows.map(r => ({ "שם": r.name, "מספר תשובות": r.ans, "אחוז הצלחה": r.ans ? r.acc : "", "מבחנים שהושלמו": r.quizN,
@@ -254,7 +375,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
         XLSX.utils.book_append_sheet(wb, ws, n);
       }
       const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      XLSX.writeFile(wb, `kal-babahad-${stamp}.xlsx`);
+      XLSX.writeFile(wb, `kal-babahad-${(c.cls && c.cls.name || "class").replace(/[^\w\u0590-\u05ff]+/g, "-")}-${stamp}.xlsx`);
     } catch (e) { toast("הייצוא נכשל, אולי אין חיבור"); }
     b.disabled = false; b.textContent = "ייצוא לאקסל";
   }

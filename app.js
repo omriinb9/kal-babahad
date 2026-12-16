@@ -15,12 +15,25 @@ function loadRound() { try { const r = JSON.parse(localStorage.getItem(RKEY)); r
 
 /* ---------- ניווט ---------- */
 const TABS = ["home", "cards", "quiz", "games", "progress"];
+const isStaff = () => { const u = S.user(); return !!u && (u.role === "commander" || u.role === "super"); };
+function chrome(on) {
+  $("#tabs").hidden = !on;
+  const u = $("#userBtn"), m = $("#manageBtn");
+  u.hidden = !on; $("#logoutBtn").hidden = !on; m.hidden = !(on && isStaff());
+  document.body.classList.toggle("staff", on && isStaff());
+  if (on) u.textContent = S.user().name.split(" ")[0];
+}
 function route() {
-  if (location.hash === "#admin") { $("#tabs").hidden = true; return window.KBAdmin(view, { esc, $, toast, S }); }
-  if (!S.user()) return login();
-  $("#tabs").hidden = false;
-  const u = $("#userBtn"); u.hidden = false; u.textContent = S.user().name.split(" ")[0]; $("#logoutBtn").hidden = false;
+  if (!S.user()) { chrome(false); return authScreen("in"); }
+  if (location.hash === "#manage" || location.hash === "#admin") {
+    chrome(true); $("#tabs").hidden = true;
+    if (!isStaff()) { view.innerHTML = `<div class="soon"><b>אין הרשאה</b>מסך הניהול פתוח למפקדים ולמנהל-על בלבד.<br><br><a class="link" href="#home">חזרה לאפליקציה</a></div>`; return; }
+    return window.KBAdmin(view, { esc, $, toast, S });
+  }
+  if (!S.user().class && S.user().role === "trainee") return joinScreen();
+  chrome(true);
   let tab = location.hash.slice(1);
+  if (tab === "account") return account();
   if (!TABS.includes(tab)) tab = "home";
   document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   ({ home, cards: cardsSetup, quiz: quizSetup, games, progress })[tab](tab);
@@ -36,78 +49,187 @@ async function logout() {
   b.disabled = false; Q = []; topics = []; location.hash = ""; route();
 }
 $("#logoutBtn").addEventListener("click", logout);
-$("#userBtn").addEventListener("click", () => {
-  view.innerHTML = `<h1>שלום, ${esc(S.user().name)}</h1><p class="sub">מחובר כ־${esc(S.user().name)}. ההתקדמות שלך נשמרת בשרת, ואפשר להיכנס מכל מכשיר עם אותו שם וקוד אישי.</p>
-    <div class="donebtns"><button class="btn" id="out">התנתקות</button><button class="btn ghost" id="back">חזרה</button></div>`;
-  $("#back").onclick = route;
-  $("#out").onclick = logout;
-});
+$("#userBtn").addEventListener("click", () => { location.hash = "account"; });
+$("#manageBtn").addEventListener("click", () => { location.hash = "manage"; });
 
-/* ---------- כניסה ---------- */
-const ERR = {
-  bad_code: "קוד הקורס שגוי. את הקוד מקבלים יחד עם הקישור לאפליקציה.",
-  bad_name: "יש לכתוב שם מלא.",
-  bad_pin: "הקוד האישי צריך להיות 4 עד 8 ספרות.",
-  wrong_pin: "השם הזה כבר רשום עם קוד אישי אחר. אם זה החשבון שלך, יש להקליד את הקוד האישי הנכון. אחרת, יש לבחור שם אחר, למשל עם שם משפחה מלא או אות נוספת.",
-  network: "אין חיבור לשרת כרגע. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."
-};
-function login() {
-  $("#tabs").hidden = true; $("#userBtn").hidden = true; $("#logoutBtn").hidden = true;
-  view.innerHTML = `
-    <section class="hero">
-      <div class="stack3" aria-hidden="true"><img src="img/icon-192.png" alt=""></div>
-      <h1>קל בבה״ד</h1>
-      <p>לומדים את החומר בכרטיסיות, חזרות, מבחנים ומשחקים.</p>
-    </section>
-    <form id="lf" novalidate>
-      <label for="nm">שם מלא</label>
-      <input id="nm" class="field" autocomplete="name" placeholder="שם פרטי ושם משפחה">
-      <label for="pin">קוד אישי <span class="opt">(4 עד 8 ספרות לבחירה, לכניסה מכל מכשיר)</span></label>
-      <input id="pin" class="field" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="current-password" placeholder="למשל 2580" dir="ltr">
-      ${S.online ? `<label for="cc">קוד הקורס</label>
-      <input id="cc" class="field" inputmode="numeric" autocomplete="off" placeholder="הקוד שנשלח יחד עם הקישור" dir="ltr">` : ""}
-      <label for="em">אימייל <span class="opt">(רשות)</span></label>
-      <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr">
-      <div class="notice"><input type="checkbox" id="ok"><label for="ok" style="margin:0;font-weight:400">
-        ידוע לי שהאפליקציה שומרת את שמי ואת נתוני הלימוד שלי (זמן לימוד, תשובות וציונים) לצורך מעקב התקדמות ושיפור החומר.</label></div>
-      <p class="err" id="er" hidden></p>
-      <button class="btn" id="go">כניסה</button>
-      <p class="sub" style="margin-top:12px;font-size:14px;text-align:center">כניסה חוזרת: אותו שם ואותו קוד אישי, וכל ההתקדמות חוזרת.</p>
-      ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה ולא במסד האמיתי." : "מצב הדגמה: הנתונים נשמרים רק במכשיר הזה."}</p>`}
-      <p class="sub" style="text-align:center;font-size:13px"><a href="#admin" class="link">כניסת מנהל</a></p>
-    </form>`;
-  const nm = $("#nm"), pin = $("#pin"), ok = $("#ok"), go = $("#go"), er = $("#er"), cc = $("#cc");
-  const problem = () =>
-    nm.value.trim().length < 2 ? ["nm", ERR.bad_name] :
-    !/^[0-9]{4,8}$/.test(pin.value) ? ["pin", ERR.bad_pin] :
-    cc && !cc.value.trim() ? ["cc", "יש להקליד את קוד הקורס."] :
-    !ok.checked ? ["ok", "יש לאשר את ההודעה על שמירת נתוני הלימוד."] : null;
-  const clear = () => { er.hidden = true; view.querySelectorAll(".field.bad").forEach(f => f.classList.remove("bad")); };
-  pin.addEventListener("input", () => { const v = pin.value.replace(/\D/g, ""); if (v !== pin.value) pin.value = v; });
-  view.querySelectorAll("input").forEach(i => i.addEventListener("input", clear));
-  ok.addEventListener("change", clear);
-  $("#lf").addEventListener("submit", async e => {
-    e.preventDefault(); if (go.disabled) return;
-    const pr = problem();
-    if (pr) { er.textContent = pr[1]; er.hidden = false; const f = $("#" + pr[0]); if (f.classList.contains("field")) f.classList.add("bad"); f.focus(); return; }
-    go.disabled = true; go.textContent = "נכנס…"; er.hidden = true;
-    try {
-      await S.join({ code: cc ? cc.value.trim() : "", name: nm.value.trim(), pin: pin.value, email: $("#em").value.trim() });
-      location.hash = "home"; await boot();
-    } catch (x) {
-      er.textContent = ERR[x.code] || ERR.network; er.hidden = false;
-      go.textContent = "כניסה"; go.disabled = false;
-      if (x.code === "wrong_pin") { nm.classList.add("bad"); nm.focus(); }
-    }
+/* ---------- חשבון ---------- */
+const ROLE = { trainee: "חניך", commander: "מפקד", super: "מנהל-על" };
+function account() {
+  const u = S.user();
+  view.innerHTML = `<h1>החשבון שלי</h1>
+    <div class="row"><span>אימייל</span><b dir="ltr">${esc(u.email)}</b></div>
+    <div class="row"><span>תפקיד</span><b>${ROLE[u.role] || ""}</b></div>
+    ${u.class ? `<div class="row"><span>כיתה</span><b>${esc(u.class.name)}</b></div>` : ""}
+    <form id="nf" novalidate>
+      <label for="nn">שם מלא</label>
+      <input id="nn" class="field" autocomplete="name" value="${esc(u.name)}">
+      <p class="err" id="ne" hidden></p>
+      <button class="btn" id="ns" style="margin-top:14px">שמירת שם</button>
+    </form>
+    <div class="donebtns">${isStaff() ? `<a class="btn" href="#manage" style="text-align:center;text-decoration:none">מסך ניהול</a>` : ""}<button class="btn ghost" id="out">התנתקות</button><button class="btn ghost" id="back">חזרה</button></div>`;
+  $("#back").onclick = () => { location.hash = "home"; };
+  $("#out").onclick = logout;
+  $("#nf").addEventListener("submit", async e => {
+    e.preventDefault(); const b = $("#ns"), er = $("#ne"), v = $("#nn").value.trim();
+    if (v.length < 2) { er.textContent = ERR.bad_name; er.hidden = false; return; }
+    b.disabled = true; er.hidden = true;
+    try { await S.setName(v); chrome(true); toast("השם עודכן"); }
+    catch (x) { er.textContent = ERR[x.code] || ERR.network; er.hidden = false; }
+    b.disabled = false;
   });
 }
 
+/* ---------- הרשמה וכניסה ---------- */
+const ERR = {
+  bad_code: "קוד הכיתה שגוי. את הקוד מקבלים מהמפקד שלכם.",
+  bad_name: "יש לכתוב שם מלא (לפחות שתי אותיות).",
+  bad_email: "כתובת האימייל לא תקינה.",
+  email_taken: "האימייל הזה כבר רשום. אפשר להיכנס עם הסיסמה שלו, או ללחוץ על \"שכחתי סיסמה\".",
+  bad_login: "האימייל או הסיסמה שגויים.",
+  unconfirmed: "האימייל עוד לא אושר. כדאי לבדוק את תיבת הדואר (גם בספאם) וללחוץ על הקישור.",
+  weak_password: "הסיסמה חלשה מדי. כדאי לבחור סיסמה של 8 תווים לפחות.",
+  already_in_class: "כבר שייכים לכיתה.",
+  rate: "נשלחו יותר מדי בקשות. כדאי להמתין כמה דקות ולנסות שוב.",
+  network: "אין חיבור לשרת כרגע. כדאי לבדוק את החיבור לאינטרנט ולנסות שוב."
+};
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const demoNote = () => S.mock ? `<p class="sub" style="font-size:13px;text-align:center">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה ולא במסד האמיתי." : "מצב הדגמה: הנתונים נשמרים רק במכשיר הזה."}<br>
+  כיתת דוגמה: <b dir="ltr">AAA111</b>. חשבונות לדוגמה, סיסמה <b dir="ltr">123456</b>: <b dir="ltr">trainee1@demo.test</b> (חניך), <b dir="ltr">cmd@demo.test</b> (מפקד), <b dir="ltr">admin@demo.test</b> (מנהל-על).</p>` : "";
+
+function heroHtml() {
+  return `<section class="hero">
+      <div class="stack3" aria-hidden="true"><img src="img/icon-192.png" alt=""></div>
+      <h1>קל בבה״ד</h1>
+      <p>לומדים את החומר בכרטיסיות, חזרות, מבחנים ומשחקים.</p>
+    </section>`;
+}
+function showErr(er, msg, field) {
+  er.textContent = msg; er.hidden = false;
+  if (field) { field.classList.contains("field") && field.classList.add("bad"); field.focus(); }
+}
+function wireClear(er) {
+  const clear = () => { er.hidden = true; view.querySelectorAll(".field.bad").forEach(f => f.classList.remove("bad")); };
+  view.querySelectorAll("input").forEach(i => i.addEventListener("input", clear));
+  return clear;
+}
+// mode: in / up / forgot / reset / confirm
+function authScreen(mode, note) {
+  const tabs = mode === "in" || mode === "up" ? `<div class="chips" role="tablist" style="margin-top:0">
+      <button type="button" class="chip ${mode === "in" ? "on" : ""}" data-m="in" role="tab" aria-selected="${mode === "in"}">כניסה</button>
+      <button type="button" class="chip ${mode === "up" ? "on" : ""}" data-m="up" role="tab" aria-selected="${mode === "up"}">הרשמה</button></div>` : "";
+  const F = {
+    in: `<label for="em">אימייל</label>
+      <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr">
+      <label for="pw">סיסמה</label>
+      <input id="pw" class="field" type="password" autocomplete="current-password" dir="ltr">
+      <p class="err" id="er" hidden></p>
+      <button class="btn" id="go" style="margin-top:14px">כניסה</button>
+      <p class="sub" style="margin-top:12px;text-align:center"><a href="#" class="link" id="fg">שכחתי סיסמה</a></p>`,
+    up: `<label for="nm">שם מלא</label>
+      <input id="nm" class="field" autocomplete="name" placeholder="שם פרטי ושם משפחה">
+      <label for="em">אימייל</label>
+      <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr">
+      <label for="pw">סיסמה <span class="opt">(8 תווים לפחות)</span></label>
+      <input id="pw" class="field" type="password" autocomplete="new-password" dir="ltr">
+      <label for="cc">קוד כיתה</label>
+      <input id="cc" class="field" autocomplete="off" autocapitalize="characters" placeholder="הקוד שהמפקד שלכם נתן" dir="ltr">
+      <div class="notice"><input type="checkbox" id="ok"><label for="ok" style="margin:0;font-weight:400">
+        ידוע לי שהאפליקציה שומרת את שמי ואת נתוני הלימוד שלי (זמן לימוד, תשובות וציונים), והמפקד של הכיתה שלי רואה אותם, לצורך מעקב התקדמות ושיפור החומר.</label></div>
+      <p class="err" id="er" hidden></p>
+      <button class="btn" id="go">הרשמה</button>`,
+    forgot: `<h2 style="margin-top:0">איפוס סיסמה</h2><p class="sub">נשלח קישור לאיפוס אל כתובת האימייל שלכם.</p>
+      <label for="em">אימייל</label>
+      <input id="em" class="field" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com" dir="ltr">
+      <p class="err" id="er" hidden></p>
+      <button class="btn" id="go" style="margin-top:14px">שליחת קישור</button>
+      <p class="sub" style="margin-top:12px;text-align:center"><a href="#" class="link" id="bk">חזרה לכניסה</a></p>`,
+    reset: `<h2 style="margin-top:0">סיסמה חדשה</h2>
+      <label for="pw">סיסמה חדשה <span class="opt">(8 תווים לפחות)</span></label>
+      <input id="pw" class="field" type="password" autocomplete="new-password" dir="ltr">
+      <p class="err" id="er" hidden></p>
+      <button class="btn" id="go" style="margin-top:14px">שמירת סיסמה</button>`,
+    confirm: `<h2 style="margin-top:0">בדקו את האימייל</h2>
+      <p class="sub">${esc(note || "")}</p>
+      <button class="btn ghost" id="bk" style="margin-top:14px">חזרה לכניסה</button>`
+  }[mode];
+  chrome(false);
+  view.innerHTML = `${heroHtml()}<form id="lf" novalidate>${tabs}${note && mode !== "confirm" ? `<p class="sub" style="color:var(--ink)">${esc(note)}</p>` : ""}${F}${mode === "in" || mode === "up" ? demoNote() : ""}</form>`;
+  view.querySelectorAll("[data-m]").forEach(b => b.addEventListener("click", () => authScreen(b.dataset.m)));
+  const bk = $("#bk"); if (bk) bk.addEventListener("click", e => { e.preventDefault(); authScreen("in"); });
+  const fg = $("#fg"); if (fg) fg.addEventListener("click", e => { e.preventDefault(); authScreen("forgot"); });
+  const er = $("#er"), go = $("#go"), clear = er ? wireClear(er) : null;
+  const ok = $("#ok"); if (ok) ok.addEventListener("change", clear);
+  if (!go) return;
+  const v = id => ($("#" + id) || { value: "" }).value.trim();
+  $("#lf").addEventListener("submit", async e => {
+    e.preventDefault(); if (go.disabled) return;
+    const label = go.textContent; let bad = null;
+    if (mode === "up") {
+      bad = v("nm").length < 2 ? ["nm", ERR.bad_name] : !EMAIL_RE.test(v("em")) ? ["em", ERR.bad_email] : $("#pw").value.length < 8 ? ["pw", ERR.weak_password]
+        : !v("cc") ? ["cc", "יש להקליד את קוד הכיתה."] : !ok.checked ? ["ok", "יש לאשר את ההודעה על שמירת נתוני הלימוד."] : null;
+    } else if (mode === "in") bad = !EMAIL_RE.test(v("em")) ? ["em", ERR.bad_email] : !$("#pw").value ? ["pw", "יש להקליד סיסמה."] : null;
+    else if (mode === "forgot") bad = !EMAIL_RE.test(v("em")) ? ["em", ERR.bad_email] : null;
+    else if (mode === "reset") bad = $("#pw").value.length < 8 ? ["pw", ERR.weak_password] : null;
+    if (bad) return showErr(er, bad[1], $("#" + bad[0]));
+    go.disabled = true; er.hidden = true; go.textContent = "רגע…";
+    try {
+      if (mode === "in") { await S.signIn({ email: v("em"), password: $("#pw").value }); location.hash = "home"; await boot(); }
+      else if (mode === "up") {
+        const r = await S.signUp({ name: v("nm"), email: v("em"), password: $("#pw").value, code: v("cc") });
+        if (r.confirm) return authScreen("confirm", "שלחנו קישור אישור לאימייל שלכם. אחרי הלחיצה עליו אפשר להיכנס עם האימייל והסיסמה.");
+        location.hash = "home"; await boot();
+      } else if (mode === "forgot") { await S.forgot(v("em")); return authScreen("confirm", "אם האימייל רשום אצלנו, נשלח אליו קישור לאיפוס הסיסמה."); }
+      else { await S.setPassword($("#pw").value); toast("הסיסמה עודכנה"); location.hash = "home"; await boot(); }
+    } catch (x) {
+      showErr(er, ERR[x.code] || ERR.network, x.code === "bad_code" ? $("#cc") : x.code === "email_taken" || x.code === "bad_email" ? $("#em") : null);
+      go.textContent = label; go.disabled = false;
+    }
+  });
+  const first = view.querySelector(".field"); if (first && matchMedia("(min-width:768px)").matches) first.focus();
+}
+
+// חניך שהוסר מהכיתה (או שחשבונו בלי כיתה) מצטרף מחדש עם קוד
+function joinScreen() {
+  chrome(true); $("#tabs").hidden = true; $("#manageBtn").hidden = true;
+  view.innerHTML = `<h1>הצטרפות לכיתה</h1>
+    <p class="sub">כרגע אינכם משויכים לכיתה. כדי להמשיך ללמוד, יש להקליד את קוד הכיתה שהמפקד שלכם נתן.</p>
+    <form id="jf" novalidate>
+      <label for="cc">קוד כיתה</label>
+      <input id="cc" class="field" autocomplete="off" autocapitalize="characters" dir="ltr">
+      <p class="err" id="er" hidden></p>
+      <button class="btn" id="go" style="margin-top:14px">הצטרפות</button>
+    </form>
+    <div class="donebtns"><button class="btn ghost" id="out">התנתקות</button></div>`;
+  $("#out").onclick = logout;
+  const er = $("#er"); wireClear(er);
+  $("#jf").addEventListener("submit", async e => {
+    e.preventDefault(); const cc = $("#cc"), go = $("#go");
+    if (!cc.value.trim()) return showErr(er, "יש להקליד את קוד הכיתה.", cc);
+    go.disabled = true; er.hidden = true;
+    try { await S.joinClass(cc.value.trim()); await boot(); }
+    catch (x) { showErr(er, ERR[x.code] || ERR.network, x.code === "bad_code" ? cc : null); go.disabled = false; }
+  });
+}
+
+let AUTHEV = S.takeAuthEvent();
 async function boot() {
+  const ev = AUTHEV; AUTHEV = null;
+  chrome(false);
+  if (ev && ev.type === "error") { toast("הקישור שבאימייל פג תוקף. אפשר לבקש קישור חדש."); }
+  if (S.hasSession()) {
+    view.innerHTML = `<p class="loading">טוען…</p>`;
+    try { await S.restore(); }
+    catch (x) {
+      if (!S.user()) { view.innerHTML = `<div class="soon"><b>אין חיבור לשרת</b>כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.<br><br><button class="btn" id="rt">לנסות שוב</button></div>`; $("#rt").onclick = boot; return; }
+    }
+  }
   if (!S.user()) return route();
-  $("#tabs").hidden = true;
+  if (ev && ev.type === "recovery") return authScreen("reset");
+  if (S.user().role === "trainee" && !S.user().class) return route();
   view.innerHTML = `<p class="loading">טוען את החומר…</p>`;
   try { await S.load(); }
   catch (x) {
+    if (x.code === "no_class") { await S.restore().catch(() => {}); return route(); }
     if (!S.user()) return route();
     view.innerHTML = `<div class="soon"><b>אין חיבור לשרת</b>כדאי לבדוק את החיבור לאינטרנט ולנסות שוב.<br><br><button class="btn" id="rt">לנסות שוב</button></div>`;
     $("#rt").onclick = boot; return;
