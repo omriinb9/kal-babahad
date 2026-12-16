@@ -48,6 +48,6 @@ def parse(lines, topic):
     return out
 
 if __name__ == "__main__":
-    qs = parse(open(sys.argv[1], encoding="utf8").read().split("\n")[1:], sys.argv[3] if len(sys.argv) > 3 else "פו'ש")
+    qs = parse(open(sys.argv[1], encoding="utf8").read().split("\n")[1:], sys.argv[3] if len(sys.argv) > 3 else "תו״ל")
     json.dump(qs, open(sys.argv[2], "w", encoding="utf8"), ensure_ascii=False, indent=1)
     print(len(qs), "שאלות;", sum(1 for q in qs if q["exp"]), "עם הסבר;", sorted({len(q["wrong"]) for q in qs}), "מספר טעויות")

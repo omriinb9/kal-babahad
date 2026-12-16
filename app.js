@@ -73,7 +73,7 @@ function login() {
       <p class="err" id="er" hidden></p>
       <button class="btn" id="go">כניסה</button>
       <p class="sub" style="margin-top:12px;font-size:14px;text-align:center">כניסה חוזרת: אותו שם ואותו קוד אישי, וכל ההתקדמות חוזרת.</p>
-      ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">מצב הדגמה: הנתונים נשמרים רק במכשיר הזה.</p>`}
+      ${S.online ? "" : `<p class="sub" style="font-size:13px;text-align:center">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה ולא במסד האמיתי." : "מצב הדגמה: הנתונים נשמרים רק במכשיר הזה."}</p>`}
       <p class="sub" style="text-align:center;font-size:13px"><a href="#admin" class="link">כניסת מנהל</a></p>
     </form>`;
   const nm = $("#nm"), pin = $("#pin"), ok = $("#ok"), go = $("#go"), er = $("#er"), cc = $("#cc");
@@ -150,7 +150,7 @@ function home() {
         <span class="t"><b>${esc(t)}</b><small>${cnt(qs.length, "כרטיס", "כרטיסים")}${dd ? ` · ${dd} לחזרה` : ""}</small></span>
         <span class="bar"><i style="width:${mastery(qs)}%"></i></span></button>`;
     }).join("")}
-    ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">מצב הדגמה עם שאלות לדוגמה.</p>`}`;
+    ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה." : "מצב הדגמה עם שאלות לדוגמה."}</p>`}`;
   $("#start").onclick = () => { pick = "all"; startSmart(); };
   view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = b.dataset.t; startSmart(); });
 }

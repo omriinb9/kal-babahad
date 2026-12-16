@@ -2,8 +2,10 @@
 // אם config.js ריק, האפליקציה רצה במצב הדגמה עם שאלות לדוגמה ושמירה בדפדפן בלבד.
 window.Store = (() => {
   const CFG = window.KB_CONFIG || {};
-  const ONLINE = !!(CFG.url && CFG.key);
-  const KEY = "kalbabahad.v2";
+  // מצב בדיקה (קישור בדיקה של PR): שאלות מקובץ מקומי, ושום דבר לא נכתב למסד האמיתי
+  const PREVIEW = /githack|[?&]preview/.test(location.href);
+  const ONLINE = !!(CFG.url && CFG.key) && !PREVIEW;
+  const KEY = PREVIEW ? "kalbabahad.preview" : "kalbabahad.v2";
   const DAY = 864e5;
   // חזרה חכמה (לייטנר): קופסה 0 = צריך חזרה עכשיו, 1/2/3 = חזרה בעוד 1/3/7 ימים
   const GAP = [0, 1, 3, 7];
@@ -65,6 +67,7 @@ window.Store = (() => {
 
   return {
     online: ONLINE,
+    preview: PREVIEW,
     rpc,
     user: () => mem.user,
     questions: () => questions,

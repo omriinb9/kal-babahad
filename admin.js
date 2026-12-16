@@ -9,7 +9,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
   const ANS = ["card", "quiz", "game"];
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
 
-  if (!S.online) { view.innerHTML = `<div class="soon"><b>מסך ניהול</b>זמין רק כשהאפליקציה מחוברת לשרת.</div>`; return; }
+  if (!S.online && !S.preview) { view.innerHTML = `<div class="soon"><b>מסך ניהול</b>זמין רק כשהאפליקציה מחוברת לשרת.</div>`; return; }
   if (pw) load(); else form();
 
   function form(msg) {
