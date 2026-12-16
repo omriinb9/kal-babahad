@@ -1,0 +1,49 @@
+/* סטטיסטיקת מנהל. משתני צבע מ-:root ב-styles.css. כלי עבודה: צפוף יותר מהאפליקציה, אותה שפה. */
+.adm-tabs{display:inline-flex;gap:4px;margin:26px 0 14px;padding:4px;background:var(--soft);border-radius:var(--r-md);box-shadow:inset 0 0 0 1px var(--line)}
+.adm-tab{border:0;background:none;padding:9px 20px;font-size:15px;font-weight:600;color:var(--mute);border-radius:var(--r-sm);min-height:44px;
+  transition:background-color var(--t),color var(--t),box-shadow var(--t)}
+.adm-tab[aria-selected=true]{color:var(--red-d);background:var(--card);box-shadow:var(--shadow-sm)}
+@media (hover:hover){.adm-tab[aria-selected=false]:hover{color:var(--ink)}}
+.adm-search{margin-bottom:12px}
+.adm-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-sm)}
+.adm-tbl{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap;background:var(--card)}
+.adm-tbl th,.adm-tbl td{padding:9px 14px;border-bottom:1px solid var(--line);text-align:start;font-variant-numeric:tabular-nums}
+.adm-tbl tbody tr:last-child td{border-bottom:0}
+@media (hover:hover){.adm-tbl tbody tr:hover td{background:var(--soft)}}
+.adm-tbl th{background:var(--soft);padding:0}
+.adm-th{border:0;background:none;color:var(--mute);font-weight:600;padding:10px 14px;width:100%;text-align:start;min-height:44px;display:flex;gap:4px;align-items:center}
+.adm-th i{font-style:normal;font-size:10px;color:var(--red-d)}
+.adm-name{border:0;background:none;padding:6px 0;color:var(--red-d);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:36px}
+.adm-empty{text-align:center!important;color:var(--mute);padding:20px!important;white-space:normal}
+.adm-wide{display:none}
+.adm-note{font-size:13px;margin-top:8px}
+.adm-back{margin:10px 0 0}
+.adm-title{margin-top:14px}
+.adm-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0 4px}
+.adm-kpis .stat b{font-size:24px}
+.adm-chart{width:100%;max-width:640px;height:auto;display:block;background:var(--soft);border-radius:var(--r-md);box-shadow:inset 0 0 0 1px var(--line)}
+.adm-grid{stroke:var(--line);stroke-width:1}
+.adm-ax{fill:var(--mute);font-size:10px}
+.adm-line{fill:none;stroke:var(--red);stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.adm-dot{fill:var(--card);stroke:var(--red);stroke-width:2.5}
+.adm-h3{font-size:16px;margin:20px 0 4px}
+.adm-h3 small{color:var(--mute);font-weight:400;font-size:13px}
+.adm-q{padding:12px 0;border-bottom:1px solid var(--line)}
+.adm-q p{margin:0 0 8px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.adm-q small{color:var(--mute)}
+.adm-bar{display:block;height:10px;background:var(--soft);border-radius:99px;overflow:hidden;margin-bottom:4px;box-shadow:inset 0 0 0 1px var(--line)}
+.adm-bar i{display:block;height:100%;background:var(--red);border-radius:99px}
+.adm-bar.ok i{background:var(--ok)}
+.adm-days{display:grid;gap:6px}
+.adm-day{display:grid;grid-template-columns:70px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:13px}
+.adm-day .adm-bar{margin:0}
+.adm-day b{text-align:end}
+@media (min-width:700px){
+  .adm-wide{display:table-cell}
+  .adm-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .adm-list,.adm-days{max-width:760px}
+}
+@media (min-width:1000px){
+  .adm-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .adm-kpis .stat{padding:14px 14px 12px}
+}
