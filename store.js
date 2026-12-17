@@ -18,7 +18,7 @@ window.Store = (() => {
   const fail = (code) => { const e = new Error(code); e.code = code; return e; };
 
   /* ---------- שרת אמיתי ---------- */
-  const CODES = /bad_code|bad_name|bad_role|bad_user|bad_class|bad_question|forbidden|no_class|no_profile|already_in_class|not_signed_in|too_many/;
+  const CODES = /bad_code_format|code_taken|bad_code|bad_name|bad_role|bad_user|bad_class|bad_question|forbidden|no_class|no_profile|already_in_class|not_signed_in|too_many/;
   const baseHeaders = tok => ({ apikey: CFG.key, "Content-Type": "application/json", Authorization: `Bearer ${tok || CFG.key}` });
 
   async function authReq(path, body, { method = "POST", token } = {}) {
@@ -130,6 +130,8 @@ window.Store = (() => {
       case "cmd_create_class": { need("commander", "super"); const c = { id: "c" + uid(), name: cleanName(a.p_name, 60), join_code: code6(), created_at: Date.now(), active: true };
         D.classes.push(c); D.commanders.push({ class_id: c.id, user_id: me.id }); return out({ id: c.id, name: c.name, join_code: c.join_code }); }
       case "cmd_rename_class": if (!can(a.p_class)) throw fail("forbidden"); cls(a.p_class).name = cleanName(a.p_name, 60); return out(null);
+      case "cmd_set_code": { if (me.role !== "super") throw fail("forbidden"); const c = String(a.p_code || "").trim().toUpperCase(); if (!/^[A-Z0-9]{4,12}$/.test(c)) throw fail("bad_code_format");
+        if (D.classes.some(x => x.join_code === c && x.id !== a.p_class)) throw fail("code_taken"); cls(a.p_class).join_code = c; return out(c); }
       case "cmd_new_code": if (!can(a.p_class)) throw fail("forbidden"); cls(a.p_class).join_code = code6(); return out(cls(a.p_class).join_code);
       case "cmd_class_data": { if (!can(a.p_class)) throw fail("forbidden");
         const us = D.users.filter(u => u.class_id === a.p_class && u.role === "trainee"), ids = new Set(us.map(u => u.id));

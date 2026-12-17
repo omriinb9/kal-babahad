@@ -7,7 +7,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
   const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const ANS = ["card", "quiz", "game"];
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-  const MSG = { forbidden: "אין הרשאה לפעולה הזאת.", bad_name: "השם קצר מדי.", bad_user: "המשתמש לא נמצא.", bad_class: "הכיתה לא נמצאה.",
+  const MSG = { bad_code_format: "הקוד חייב להיות באותיות אנגלית גדולות וספרות בלבד, 4 עד 12 תווים.", code_taken: "הקוד כבר תפוס בכיתה אחרת.", forbidden: "אין הרשאה לפעולה הזאת.", bad_name: "השם קצר מדי.", bad_user: "המשתמש לא נמצא.", bad_class: "הכיתה לא נמצאה.",
     bad_question: "חסר טקסט שאלה, תשובה נכונה או לפחות תשובה שגויה אחת.", not_signed_in: "ההתחברות פגה. יש להיכנס מחדש.", network: "הפעולה נכשלה. כדאי לבדוק את החיבור ולנסות שוב." };
   const SKEY = "kb.mgclass";
   const isSuper = S.user() && S.user().role === "super";
@@ -59,12 +59,16 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       const b = $("#cnew"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "ללחוץ שוב: הקוד הישן יפסיק לעבוד"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "קוד חדש"; }, 5000); return; }
       if (await run("cmd_new_code", { p_class: cl.id }, "נוצר קוד חדש")) go();
     };
+    if ($("#cset")) $("#cset").onclick = async () => {
+      const v = (prompt("קוד חדש לכיתה (אותיות אנגלית גדולות וספרות, 4 עד 12 תווים). הקוד הישן יפסיק לעבוד.", cl.join_code) || "").trim().toUpperCase();
+      if (v && v !== cl.join_code && await run("cmd_set_code", { p_class: cl.id, p_code: v }, "הקוד עודכן")) go();
+    };
     loadStats(cl);
   }
   function classPanel(cl) {
     return `<div class="mgpanel">
       <div><small>כיתה</small><b>${esc(cl.name)}</b><button class="chip" id="cname">שינוי שם</button></div>
-      <div><small>קוד הצטרפות לחניכים</small><b class="mgcode" dir="ltr">${esc(cl.join_code)}</b><button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button></div>
+      <div><small>קוד הצטרפות לחניכים</small><b class="mgcode" dir="ltr">${esc(cl.join_code)}</b><button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button>${isSuper ? `<button class="chip" id="cset">בחירת קוד</button>` : ""}</div>
       <div><small>מפקדים</small><b>${cl.commanders.length ? cl.commanders.map(m => esc(m.name)).join(", ") : "אין"}</b></div>
     </div>`;
   }
