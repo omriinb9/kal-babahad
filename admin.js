@@ -59,16 +59,25 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       const b = $("#cnew"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "ללחוץ שוב: הקוד הישן יפסיק לעבוד"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "קוד חדש"; }, 5000); return; }
       if (await run("cmd_new_code", { p_class: cl.id }, "נוצר קוד חדש")) go();
     };
-    if ($("#cset")) $("#cset").onclick = async () => {
-      const v = (prompt("קוד חדש לכיתה (אותיות אנגלית גדולות וספרות, 4 עד 12 תווים). הקוד הישן יפסיק לעבוד.", cl.join_code) || "").trim().toUpperCase();
-      if (v && v !== cl.join_code && await run("cmd_set_code", { p_class: cl.id, p_code: v }, "הקוד עודכן")) go();
+    if ($("#cedit")) $("#cedit").onclick = () => {
+      const row = $("#crow"), old = cl.join_code;
+      row.innerHTML = `<small>קוד הצטרפות לחניכים</small>
+        <form class="codeedit" id="cform" novalidate><input id="cin" class="field" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin" aria-label="קוד כיתה" value="${esc(old)}">
+        <button class="chip on" id="csave" type="submit">שמירה</button><button class="chip" id="ccancel" type="button">ביטול</button></form>
+        <p class="codehint" id="chint">אותיות אנגלית גדולות וספרות, 4 עד 12 תווים. הקוד הישן יפסיק לעבוד.</p>`;
+      const inp = $("#cin"), save = $("#csave"), hint = $("#chint");
+      const check = () => { const ok = /^[A-Z0-9]{4,12}$/.test(inp.value) && inp.value !== old; save.disabled = !ok; hint.classList.toggle("bad", !!inp.value && !/^[A-Z0-9]{4,12}$/.test(inp.value)); };
+      inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); check(); };
+      inp.focus(); inp.select(); check();
+      $("#ccancel").onclick = () => go();
+      $("#cform").onsubmit = async e => { e.preventDefault(); if (save.disabled) return; save.disabled = true; if (await run("cmd_set_code", { p_class: cl.id, p_code: inp.value }, "הקוד עודכן")) go(); else check(); };
     };
     loadStats(cl);
   }
   function classPanel(cl) {
     return `<div class="mgpanel">
       <div><small>כיתה</small><b>${esc(cl.name)}</b><button class="chip" id="cname">שינוי שם</button></div>
-      <div><small>קוד הצטרפות לחניכים</small><b class="mgcode" dir="ltr">${esc(cl.join_code)}</b><button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button>${isSuper ? `<button class="chip" id="cset">בחירת קוד</button>` : ""}</div>
+      <div id="crow"><small>קוד הצטרפות לחניכים</small>${isSuper ? `<button class="mgcode editable" id="cedit" dir="ltr" title="לחיצה לעריכת הקוד" aria-label="עריכת קוד הכיתה">${esc(cl.join_code)}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>` : `<b class="mgcode" dir="ltr">${esc(cl.join_code)}</b>`}<button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button></div>
       <div><small>מפקדים</small><b>${cl.commanders.length ? cl.commanders.map(m => esc(m.name)).join(", ") : "אין"}</b></div>
     </div>`;
   }
