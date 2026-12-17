@@ -66,3 +66,16 @@ select.field{min-height:44px;padding-block:8px}
 #ncf{margin:0 0 14px}
 @media (max-width:600px){.mgperson,.mgq{flex-direction:column}.mgact{max-width:none;justify-content:flex-start}}
 @media (max-width:480px){body.staff #logoutBtn{display:none}}
+
+/* עריכת קוד כיתה במקום (מפקד על) */
+.mgcode.editable{display:inline-flex;align-items:center;gap:10px;padding:2px 14px;min-height:48px;border:1.5px dashed var(--red-mid);border-radius:var(--r-md);background:var(--bg);font-weight:700;font-family:inherit;cursor:pointer;transition:background .15s,border-color .15s}
+.mgcode.editable svg{opacity:.55;flex:none}
+.mgcode.editable:active{transform:scale(.98)}
+@media (hover:hover){.mgcode.editable:hover{background:var(--red-soft);border-style:solid}.mgcode.editable:hover svg{opacity:1}}
+.codeedit{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;align-items:center}
+.codeedit .field{flex:1 1 160px;max-width:300px;min-width:0;font-size:26px;font-weight:700;letter-spacing:.12em;color:var(--red-d);text-align:center;text-transform:uppercase}
+.codeedit .chip:disabled{opacity:.45}
+.codehint{flex:1 1 100%;margin:0;font-size:13px;color:var(--mute)}
+.codehint.bad{color:var(--red-d)}
+.mgcode.mgname{font-size:18px!important;letter-spacing:0;color:var(--ink,inherit)}
+.codeedit .field.namein{font-size:18px;letter-spacing:0;color:inherit;text-align:start;text-transform:none}

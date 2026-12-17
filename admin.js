@@ -7,7 +7,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
   const dayKey = t => { const d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const ANS = ["card", "quiz", "game"];
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-  const MSG = { forbidden: "אין הרשאה לפעולה הזאת.", bad_name: "השם קצר מדי.", bad_user: "המשתמש לא נמצא.", bad_class: "הכיתה לא נמצאה.",
+  const MSG = { bad_code_format: "הקוד חייב להיות באותיות אנגלית גדולות וספרות בלבד, 4 עד 12 תווים.", code_taken: "הקוד כבר תפוס בכיתה אחרת.", forbidden: "אין הרשאה לפעולה הזאת.", bad_name: "השם קצר מדי.", bad_user: "המשתמש לא נמצא.", bad_class: "הכיתה לא נמצאה.",
     bad_question: "חסר טקסט שאלה, תשובה נכונה או לפחות תשובה שגויה אחת.", not_signed_in: "ההתחברות פגה. יש להיכנס מחדש.", network: "הפעולה נכשלה. כדאי לבדוק את החיבור ולנסות שוב." };
   const SKEY = "kb.mgclass";
   const isSuper = S.user() && S.user().role === "super";
@@ -53,18 +53,41 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       const r = await run("cmd_create_class", { p_name: n }, "הכיתה נוצרה"); if (r) { selClass = r.r.id; go(); }
     };
     if (!cl) return;
-    $("#cname").onclick = async () => { const n = prompt("שם חדש לכיתה", cl.name); if (n && n.trim() !== cl.name) { if (await run("cmd_rename_class", { p_class: cl.id, p_name: n }, "השם עודכן")) go(); } };
+    $("#cname").onclick = () => {
+      const row = $("#nrow"), old = cl.name;
+      row.innerHTML = `<small>כיתה</small>
+        <form class="codeedit" id="nform" novalidate><input id="nin" class="field namein" maxlength="60" autocomplete="off" aria-label="שם הכיתה" value="${esc(old)}">
+        <button class="chip on" id="nsave" type="submit">שמירה</button><button class="chip" id="ncancel" type="button">ביטול</button></form>`;
+      const inp = $("#nin"), save = $("#nsave");
+      const check = () => { save.disabled = inp.value.trim().length < 2 || inp.value.trim() === old; };
+      inp.oninput = check; inp.focus(); inp.select(); check();
+      $("#ncancel").onclick = () => go();
+      $("#nform").onsubmit = async e => { e.preventDefault(); if (save.disabled) return; save.disabled = true; if (await run("cmd_rename_class", { p_class: cl.id, p_name: inp.value.trim() }, "השם עודכן")) go(); else check(); };
+    };
     $("#ccopy").onclick = async () => { try { await navigator.clipboard.writeText(cl.join_code); toast("הקוד הועתק"); } catch (e) { toast("הקוד: " + cl.join_code); } };
     $("#cnew").onclick = async () => {
       const b = $("#cnew"); if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "ללחוץ שוב: הקוד הישן יפסיק לעבוד"; setTimeout(() => { b.dataset.sure = ""; b.textContent = "קוד חדש"; }, 5000); return; }
       if (await run("cmd_new_code", { p_class: cl.id }, "נוצר קוד חדש")) go();
     };
+    if ($("#cedit")) $("#cedit").onclick = () => {
+      const row = $("#crow"), old = cl.join_code;
+      row.innerHTML = `<small>קוד הצטרפות לחניכים</small>
+        <form class="codeedit" id="cform" novalidate><input id="cin" class="field" dir="ltr" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="latin" aria-label="קוד כיתה" value="${esc(old)}">
+        <button class="chip on" id="csave" type="submit">שמירה</button><button class="chip" id="ccancel" type="button">ביטול</button></form>
+        <p class="codehint" id="chint">אותיות אנגלית גדולות וספרות, 4 עד 12 תווים. הקוד הישן יפסיק לעבוד.</p>`;
+      const inp = $("#cin"), save = $("#csave"), hint = $("#chint");
+      const check = () => { const ok = /^[A-Z0-9]{4,12}$/.test(inp.value) && inp.value !== old; save.disabled = !ok; hint.classList.toggle("bad", !!inp.value && !/^[A-Z0-9]{4,12}$/.test(inp.value)); };
+      inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); check(); };
+      inp.focus(); inp.select(); check();
+      $("#ccancel").onclick = () => go();
+      $("#cform").onsubmit = async e => { e.preventDefault(); if (save.disabled) return; save.disabled = true; if (await run("cmd_set_code", { p_class: cl.id, p_code: inp.value }, "הקוד עודכן")) go(); else check(); };
+    };
     loadStats(cl);
   }
   function classPanel(cl) {
     return `<div class="mgpanel">
-      <div><small>כיתה</small><b>${esc(cl.name)}</b><button class="chip" id="cname">שינוי שם</button></div>
-      <div><small>קוד הצטרפות לחניכים</small><b class="mgcode" dir="ltr">${esc(cl.join_code)}</b><button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button></div>
+      <div id="nrow"><small>כיתה</small><button class="mgcode editable mgname" id="cname" title="לחיצה לשינוי שם" aria-label="שינוי שם הכיתה">${esc(cl.name)}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+      <div id="crow"><small>קוד הצטרפות לחניכים</small>${isSuper ? `<button class="mgcode editable" id="cedit" dir="ltr" title="לחיצה לעריכת הקוד" aria-label="עריכת קוד הכיתה">${esc(cl.join_code)}<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>` : `<b class="mgcode" dir="ltr">${esc(cl.join_code)}</b>`}<button class="chip" id="ccopy">העתקה</button><button class="chip" id="cnew">קוד חדש</button></div>
       <div><small>מפקדים</small><b>${cl.commanders.length ? cl.commanders.map(m => esc(m.name)).join(", ") : "אין"}</b></div>
     </div>`;
   }
