@@ -18,7 +18,7 @@ window.Store = (() => {
   const fail = (code) => { const e = new Error(code); e.code = code; return e; };
 
   /* ---------- שרת אמיתי ---------- */
-  const CODES = /bad_code_format|code_taken|bad_code|bad_name|bad_role|bad_user|bad_class|bad_question|forbidden|no_class|no_profile|already_in_class|not_signed_in|too_many/;
+  const CODES = /bad_code_format|code_taken|bad_code|bad_name|bad_role|bad_user|bad_class|bad_question|bad_confirm|forbidden|no_class|no_profile|already_in_class|not_signed_in|too_many/;
   const baseHeaders = tok => ({ apikey: CFG.key, "Content-Type": "application/json", Authorization: `Bearer ${tok || CFG.key}` });
 
   async function authReq(path, body, { method = "POST", token } = {}) {
@@ -92,6 +92,9 @@ window.Store = (() => {
         if (rnd() < .5) { const sc = Math.round((skill * 100 + (rnd() - .5) * 20)); d.events.push({ user_id: u.id, kind: "quiz_done", question_id: null, ok: null, ms: null, score: Math.max(0, Math.min(100, sc)), meta: { right: Math.round(sc / 10), total: 10 }, created_at: t0 + 9e5 }); }
       }
     });
+    // חניך שענה על מעט שאלות והצליח בכולן: להדגמת הציון המותאם בהשוואה
+    const few = mk("אורי (3 תשובות)", "few@demo.test", "trainee", "cA");
+    qs.slice(0, 3).forEach((q, j) => d.events.push({ user_id: few.id, kind: "quiz", question_id: q.id, ok: true, ms: 4000, score: null, meta: {}, created_at: Date.now() - DAY + j * 20000 }));
     return d;
   }
   function loadDb() {
@@ -137,7 +140,7 @@ window.Store = (() => {
         const us = D.users.filter(u => u.class_id === a.p_class && u.role === "trainee"), ids = new Set(us.map(u => u.id));
         return { users: us.map(u => ({ id: u.id, name: u.name, email: u.email, created_at: iso(u.created_at), last_seen: iso(u.last_seen) })),
           events: D.events.filter(e => ids.has(e.user_id)).sort((x, y) => x.created_at - y.created_at).map(e => Object.assign({}, e, { created_at: iso(e.created_at) })),
-          questions: D.questions.filter(q => q.active && q.published).map(q => ({ id: q.id, num: q.num, topic: q.topic, q: q.q, a: q.a, sort: q.sort })) }; }
+          questions: D.questions.filter(q => q.active && q.published).map(q => ({ id: q.id, num: q.num, topic: q.topic, subtopic: q.subtopic, q: q.q, a: q.a, sort: q.sort })) }; }
       case "cmd_remove_member": { const t = D.users.find(u => u.id === a.p_user); if (!t || t.role !== "trainee") throw fail("bad_user");
         if (!can(t.class_id)) throw fail("forbidden"); t.class_id = null; return out(null); }
       case "adm_people": { need("super"); const q = String(a.p_q || "").trim().toLowerCase();
@@ -150,12 +153,24 @@ window.Store = (() => {
       case "adm_add_commander": { need("super"); const t = D.users.find(u => u.id === a.p_user); if (!t || t.role === "trainee") throw fail("bad_user"); if (!cls(a.p_class)) throw fail("bad_class");
         if (!D.commanders.some(k => k.user_id === t.id && k.class_id === a.p_class)) D.commanders.push({ class_id: a.p_class, user_id: t.id }); return out(null); }
       case "adm_remove_commander": need("super"); D.commanders = D.commanders.filter(k => !(k.user_id === a.p_user && k.class_id === a.p_class)); return out(null);
+      case "cmd_delete_members": case "cmd_reset_class": {
+        if (!can(a.p_class)) throw fail("forbidden");
+        const c = cls(a.p_class), t = String(a.p_confirm || "").trim().toLowerCase();
+        if (fn === "cmd_reset_class" && (!t || (t !== c.name.trim().toLowerCase() && t !== c.join_code.toLowerCase()))) throw fail("bad_confirm");
+        const members = D.users.filter(u => u.class_id === c.id && u.role === "trainee");
+        const drop = ids => { D.users = D.users.filter(u => !ids.has(u.id)); D.events = D.events.filter(e => !ids.has(e.user_id)); };
+        if (fn === "cmd_delete_members") { const want = new Set(a.p_users || []), ids = new Set(members.filter(u => want.has(u.id)).map(u => u.id)); drop(ids); return out(ids.size); }
+        const ids = new Set(members.map(u => u.id));
+        if (a.p_action === "reset") { D.events = D.events.filter(e => !ids.has(e.user_id)); return out({ members: ids.size, action: "reset" }); }
+        if (a.p_action === "delete") { drop(ids); D.classes = D.classes.filter(x => x.id !== c.id); D.commanders = D.commanders.filter(k => k.class_id !== c.id); return out({ members: ids.size, action: "delete" }); }
+        throw fail("bad_user"); }
       case "adm_questions": need("super"); return D.questions.filter(q => q.active).sort((x, y) => x.sort - y.sort);
       case "adm_save_question": { need("super"); const r = a.p_row || {}; const w = Array.isArray(r.wrong) ? r.wrong : [];
-        if (String(r.q || "").trim().length < 2 || !String(r.a || "").trim() || !w.length) throw fail("bad_question");
-        const f = { topic: String(r.topic || "").trim() || "כללי", subtopic: String(r.subtopic || "").trim(), q: r.q.trim(), a: String(r.a).trim(), wrong: w, exp: String(r.exp || "").trim(), hint: String(r.hint || "").trim(), level: r.level || null };
+        const co = !!r.card_only;
+        if (String(r.q || "").trim().length < 2 || !String(r.a || "").trim() || (!co && !w.length)) throw fail("bad_question");
+        const f = { topic: String(r.topic || "").trim() || "כללי", subtopic: String(r.subtopic || "").trim(), q: r.q.trim(), a: String(r.a).trim(), wrong: co ? [] : w, card_only: co, exp: String(r.exp || "").trim(), hint: String(r.hint || "").trim(), level: r.level || null, in_cards: co || r.in_cards !== false, card_q: String(r.card_q || "").trim() || null, card_a: String(r.card_a || "").trim() || null };
         if (r.id) { const q = D.questions.find(x => x.id === r.id); if (!q) throw fail("bad_question"); Object.assign(q, f); return out({ id: q.id }); }
-        const q = Object.assign({ id: "q-" + uid(), active: true, published: false, sort: Math.max(0, ...D.questions.map(x => x.sort)) + 1 }, f); D.questions.push(q); return out({ id: q.id }); }
+        const q = Object.assign({ id: "q-" + uid(), active: true, published: true, sort: Math.max(0, ...D.questions.map(x => x.sort)) + 1 }, f); D.questions.push(q); return out({ id: q.id }); }
       case "adm_set_published": need("super"); (D.questions.find(q => q.id === a.p_id) || {}).published = !!a.p_pub; return out(null);
       case "adm_delete_question": need("super"); (D.questions.find(q => q.id === a.p_id) || {}).active = false; return out(null);
     }
