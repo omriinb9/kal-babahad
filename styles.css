@@ -397,7 +397,7 @@ button.opt:disabled:not(.right):not(.wrong){color:var(--mute);background:var(--s
   #view:has(> #start)>.stats{margin-top:8px}
   #view:has(> #start)>#start{grid-column:1/6;justify-self:stretch}
   #view:has(> #start)>h2{margin-bottom:14px}
-  .mgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);grid-auto-flow:column;gap:12px 14px}
+  .mgrid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(var(--rows,4),auto);grid-auto-flow:column;gap:12px 14px}
   #view:has(> .game){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-content:start}
   #view:has(> .game)>h1,#view:has(> .game)>.sub{grid-column:1/-1}
   .game{margin:0 0 18px;padding:22px;flex-direction:column;align-items:flex-start}
@@ -469,3 +469,10 @@ button.opt:disabled:not(.right):not(.wrong){color:var(--mute);background:var(--s
   main{padding-inline:clamp(48px,5vw,96px)}
   .top{padding-inline:clamp(32px,4vw,72px)}
 }
+
+/* הסבר מתחת לכרטיסייה */
+.expbelow{flex:none;max-height:22dvh;overflow:auto;margin:0 0 12px;padding:12px 14px;background:var(--soft);border-radius:var(--r-sm);box-shadow:inset 0 0 0 1px var(--line);white-space:pre-line;line-height:1.6;font-size:15px;overflow-wrap:anywhere}
+.expbelow[hidden]{display:none}
+.expbelow b{display:block;color:var(--red-d);font-size:13px;margin-bottom:4px}
+#view:has(#expb:not([hidden])) .stage{min-height:130px}
+@media (max-height:640px){.expbelow{max-height:17dvh}}
