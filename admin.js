@@ -216,9 +216,9 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
           <p class="err" id="qe" hidden></p>
           <button class="btn" id="qsv" style="margin-top:14px">שמירה</button>
         </form>`;
+      let ans = [];
       if (!cardOnly) {
       // רשימת תשובות: שורה לכל תשובה, עיגול לסימון הנכונה, ואפשרות להוסיף ולמחוק שורות
-      let ans = [];
       if (q && !cardOnly) { const w = (q.wrong || []).filter(Boolean).map(t => ({ t, ok: false })); const at = Math.min(q.pos != null ? q.pos : 0, w.length); w.splice(at, 0, { t: q.a, ok: true }); ans = w; }
       else ans = cardOnly ? [] : [{ t: "", ok: false }];
       const drawAns = focus => {
