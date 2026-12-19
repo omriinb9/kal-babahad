@@ -209,6 +209,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
           <label for="f-e">הסבר <span class="opt">(רשות, מוצג אחרי התשובה)</span></label><textarea id="f-e" class="field" rows="2">${esc(q ? q.exp : "")}</textarea>
           <label for="f-h">רמז <span class="opt">(רשות)</span></label><input id="f-h" class="field" value="${esc(q ? q.hint : "")}">
           <p class="sub" style="margin:18px 0 0">בכרטיסיות אי אפשר "לסמן" תשובה, ולפעמים התשובה במבחן היא "כל התשובות נכונות". כאן אפשר לנסח את הכרטיסייה בנפרד. אם משאירים ריק, הכרטיסייה תשתמש בשאלה ובתשובה של המבחן.</p>
+          <label class="chkrow"><input type="checkbox" id="f-ic" ${q && q.in_cards === false ? "" : "checked"}> השאלה מתאימה לכרטיסייה ולמשחק ההתאמה <span class="opt">(אם לא, היא תופיע רק במבחנים ובמרוץ)</span></label>
           <label for="f-cq">שאלה לכרטיסייה <span class="opt">(רשות)</span></label><textarea id="f-cq" class="field" rows="2">${esc(q ? q.card_q || "" : "")}</textarea>
           <label for="f-ca">תשובה לכרטיסייה <span class="opt">(רשות)</span></label><textarea id="f-ca" class="field" rows="2">${esc(q ? q.card_a || "" : "")}</textarea>
           <p class="err" id="qe" hidden></p>
@@ -217,7 +218,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       $("#qback").onclick = () => questionsTab(mg);
       $("#qf2").onsubmit = async e => {
         e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: $("#f-a").value,
-          wrong: $("#f-w").value.split("\n").map(x => x.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, card_q: $("#f-cq").value, card_a: $("#f-ca").value, level: q ? q.level : null };
+          wrong: $("#f-w").value.split("\n").map(x => x.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, in_cards: $("#f-ic").checked, card_q: $("#f-cq").value, card_a: $("#f-ca").value, level: q ? q.level : null };
         if (row.q.trim().length < 2 || !row.a.trim() || !row.wrong.length) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
         $("#qsv").disabled = true;
         if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : "נשמרה כטיוטה. אפשר לפרסם מהרשימה")) questionsTab(mg); else $("#qsv").disabled = false;

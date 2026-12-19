@@ -9,6 +9,7 @@ let toastT;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); };
 
 // ניסוח לכרטיסייה (שאלה ותשובה). אם לא הוגדר ניסוח נפרד, משתמשים בשאלה ובתשובה של המבחן
+const cardQs = () => Q.filter(q => q.in_cards !== false); // שאלות שמתאימות לכרטיסייה ולמשחק ההתאמה
 const cq = q => q.card_q || q.q, ca = q => q.card_a || q.a;
 // בחירת כמה נושאים: קבוצה ריקה = הכול
 const inSel = (set, q) => !set.size || set.has(q.topic);
@@ -256,7 +257,7 @@ function activity() {
 }
 function mastery(qs) { return qs.length ? Math.round(qs.reduce((n, q) => n + S.card(q.id).box, 0) / (qs.length * 3) * 100) : 0; }
 function home() {
-  const due = Q.filter(q => S.isDue(q.id)).length, fresh = Q.filter(q => !S.card(q.id).seen).length;
+  const due = cardQs().filter(q => S.isDue(q.id)).length, fresh = cardQs().filter(q => !S.card(q.id).seen).length;
   const pct = mastery(Q), act = activity(), goal = S.goal();
   view.innerHTML = `
     <h1>היי ${esc(S.user().name.split(" ")[0])}</h1>
@@ -271,7 +272,7 @@ function home() {
     <button class="btn" id="start">${due ? "לחזרה של היום" : "להתחיל ללמוד"}</button>
     <h2>לפי נושא</h2>
     ${topics.map(t => {
-      const qs = Q.filter(q => q.topic === t), dd = qs.filter(q => S.isDue(q.id)).length;
+      const qs = cardQs().filter(q => q.topic === t), dd = qs.filter(q => S.isDue(q.id)).length;
       return `<button class="topic" data-t="${esc(t)}">
         <span class="t"><b>${esc(t)}</b><small>${cnt(qs.length, "כרטיס", "כרטיסים")}${dd ? ` · ${dd} לחזרה` : ""}</small></span>
         <span class="bar"><i style="width:${mastery(qs)}%"></i></span></button>`;
@@ -291,7 +292,7 @@ function smartDeck(qs) {
   return shuffle(qs).sort((a, b) => rank(a) - rank(b));
 }
 function startSmart() {
-  const qs = Q.filter(q => inSel(pick, q));
+  const qs = cardQs().filter(q => inSel(pick, q));
   const now = Date.now(), active = qs.filter(q => !S.card(q.id).seen || S.card(q.id).due <= now);
   if (location.hash !== "#cards") { history.replaceState(null, "", "#cards"); document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === "cards")); }
   session(smartDeck(active.length ? active : qs).slice(0, 30));
@@ -318,7 +319,7 @@ function cardsSetup() {
   });
   $("#go").onclick = () => {
     if (mode === "smart") return startSmart();
-    session(shuffle(Q.filter(q => inSel(pick, q))));
+    session(shuffle(cardQs().filter(q => inSel(pick, q))));
   };
 }
 
@@ -562,8 +563,13 @@ function games() {
 }
 
 function matchGame() {
-  const N = Math.min(4, Q.length);
-  const pairs = shuffle(Q).slice(0, N);
+  // זוגות קצרים וברורים בלבד: שאלה קצרה, תשובה קצרה שאינה "כל התשובות נכונות", וכל תשובה שונה מהאחרות
+  const okPair = q => cq(q).length <= 80 && ca(q).length <= 60 && !LAST.test(ca(q));
+  const pairs = [];
+  for (const q of shuffle(cardQs().filter(okPair).concat(cardQs().filter(x => !okPair(x))))) {
+    if (pairs.length < 4 && !pairs.some(p => ca(p) === ca(q) || cq(p) === cq(q))) pairs.push(q);
+  }
+  const N = pairs.length;
   const tiles = [...pairs.map(p => ({ id: p.id, side: "q", text: cq(p) })), ...shuffle(pairs).map(p => ({ id: p.id, side: "a", text: ca(p) }))];
   let sel = null, matched = 0, miss = 0; const t0 = Date.now();
   view.innerHTML = `
@@ -595,8 +601,14 @@ function matchGame() {
   }
 }
 
+// במרוץ יש לחץ זמן: קודם שאלות קצרות עם תשובות קצרות, והארוכות בסוף
+function raceDeck() {
+  const short = q => q.q.length <= 150 && [q.a, ...(q.wrong || [])].every(o => String(o).length <= 90);
+  const all = shuffle(Q);
+  return [...all.filter(short), ...all.filter(q => !short(q))];
+}
 function raceGame() {
-  let left = 60, pts = 0, streak = 0, right = 0, wrong = 0, deck = shuffle(Q), idx = 0, alive = true; const t0 = Date.now();
+  let left = 60, pts = 0, streak = 0, right = 0, wrong = 0, deck = raceDeck(), idx = 0, alive = true; const t0 = Date.now();
   view.innerHTML = `
     <div class="race">
       <div class="deckhead"><button class="chip" id="quit">יציאה</button><b class="clock" id="clk">60</b><span id="pts">0 נק׳</span></div>
@@ -609,7 +621,7 @@ function raceGame() {
   function upd() { const c = $("#clk"); if (!c) return; c.textContent = Math.max(0, Math.ceil(left)); $("#tb").style.width = Math.max(0, left / 60 * 100) + "%"; c.classList.toggle("hot", left < 10); }
   function next() {
     if (!alive) return;
-    if (idx >= deck.length) { deck = shuffle(Q); idx = 0; }
+    if (idx >= deck.length) { deck = raceDeck(); idx = 0; }
     const q = deck[idx++], opts = optionsFor(q), tq = Date.now();
     $("#rq").innerHTML = `<p class="qq">${esc(q.q)}</p>
       <div class="opts">${opts.map((o, k) => `<button class="opt" data-k="${k}"><b>${LET[k]}</b><span>${esc(o)}</span></button>`).join("")}</div>
@@ -692,7 +704,7 @@ function swHtml(st) {
 function progress() {
   const sw = swStats();
   const act = activity(), h = S.history(), goal = S.goal();
-  const box = [0, 0, 0, 0], fresh = Q.filter(q => !S.card(q.id).seen).length;
+  const box = [0, 0, 0, 0], fresh = cardQs().filter(q => !S.card(q.id).seen).length;
   Q.forEach(q => { const c = S.card(q.id); if (c.seen) box[c.box]++; });
   const parts = [["חדשים", fresh, "p0"], ["צריך חזרה", box[0], "p1"], ["בלמידה", box[1] + box[2], "p2"], ["שולטים", box[3], "p3"]];
   const days = [...Array(14)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 13 + i); return d; });

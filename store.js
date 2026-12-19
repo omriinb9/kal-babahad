@@ -167,7 +167,7 @@ window.Store = (() => {
       case "adm_questions": need("super"); return D.questions.filter(q => q.active).sort((x, y) => x.sort - y.sort);
       case "adm_save_question": { need("super"); const r = a.p_row || {}; const w = Array.isArray(r.wrong) ? r.wrong : [];
         if (String(r.q || "").trim().length < 2 || !String(r.a || "").trim() || !w.length) throw fail("bad_question");
-        const f = { topic: String(r.topic || "").trim() || "כללי", subtopic: String(r.subtopic || "").trim(), q: r.q.trim(), a: String(r.a).trim(), wrong: w, exp: String(r.exp || "").trim(), hint: String(r.hint || "").trim(), level: r.level || null, card_q: String(r.card_q || "").trim() || null, card_a: String(r.card_a || "").trim() || null };
+        const f = { topic: String(r.topic || "").trim() || "כללי", subtopic: String(r.subtopic || "").trim(), q: r.q.trim(), a: String(r.a).trim(), wrong: w, exp: String(r.exp || "").trim(), hint: String(r.hint || "").trim(), level: r.level || null, in_cards: r.in_cards !== false, card_q: String(r.card_q || "").trim() || null, card_a: String(r.card_a || "").trim() || null };
         if (r.id) { const q = D.questions.find(x => x.id === r.id); if (!q) throw fail("bad_question"); Object.assign(q, f); return out({ id: q.id }); }
         const q = Object.assign({ id: "q-" + uid(), active: true, published: false, sort: Math.max(0, ...D.questions.map(x => x.sort)) + 1 }, f); D.questions.push(q); return out({ id: q.id }); }
       case "adm_set_published": need("super"); (D.questions.find(q => q.id === a.p_id) || {}).published = !!a.p_pub; return out(null);
