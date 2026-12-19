@@ -156,7 +156,7 @@ window.Store = (() => {
       case "cmd_delete_members": case "cmd_reset_class": {
         if (!can(a.p_class)) throw fail("forbidden");
         const c = cls(a.p_class), t = String(a.p_confirm || "").trim().toLowerCase();
-        if (!t || (t !== c.name.trim().toLowerCase() && t !== c.join_code.toLowerCase())) throw fail("bad_confirm");
+        if (fn === "cmd_reset_class" && (!t || (t !== c.name.trim().toLowerCase() && t !== c.join_code.toLowerCase()))) throw fail("bad_confirm");
         const members = D.users.filter(u => u.class_id === c.id && u.role === "trainee");
         const drop = ids => { D.users = D.users.filter(u => !ids.has(u.id)); D.events = D.events.filter(e => !ids.has(e.user_id)); };
         if (fn === "cmd_delete_members") { const want = new Set(a.p_users || []), ids = new Set(members.filter(u => want.has(u.id)).map(u => u.id)); drop(ids); return out(ids.size); }

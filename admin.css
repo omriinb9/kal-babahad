@@ -115,3 +115,7 @@ select.field{min-height:44px;padding-block:8px}
 @media (min-width:700px){.mdl{align-items:center;padding:20px}.mdlbox{border-radius:var(--r-lg,18px)}}
 .chkrow{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;line-height:1.5}
 .chkrow input{width:20px;height:20px;margin-top:2px;accent-color:var(--red);flex:none}
+
+.adm-how{margin:8px 0 0;font-size:14px;line-height:1.6;color:var(--mute)}
+.adm-how summary{cursor:pointer;font-weight:600;color:var(--red-d)}
+.adm-how p{margin:8px 0}

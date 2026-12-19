@@ -24,13 +24,14 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
     const prev = document.activeElement, close = () => { wrap.remove(); document.removeEventListener("keydown", esc2); if (prev && prev.focus) prev.focus(); };
     const esc2 = e => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", esc2);
-    const ok = v => { const t = v.trim().toLowerCase(); return !!t && (t === o.name.trim().toLowerCase() || t === o.code.toLowerCase()); };
+    const ok = v => { const t = v.trim().toLowerCase(); return !!t && !!o.name && (t === o.name.trim().toLowerCase() || t === o.code.toLowerCase()); };
     const step1 = () => {
       wrap.innerHTML = `<div class="mdlbox"><h2>${esc(o.title)}</h2>${o.body}
-        <label class="mdlask" for="mdl-t">כדי להמשיך, מקלידים את שם הכיתה: <b>${esc(o.name)}</b> (או את הקוד שלה)</label>
-        <input id="mdl-t" class="field" autocomplete="off" spellcheck="false" placeholder="שם הכיתה">
+        ${o.name ? `<label class="mdlask" for="mdl-t">כדי להמשיך, מקלידים את שם הכיתה: <b>${esc(o.name)}</b> (או את הקוד שלה)</label>
+        <input id="mdl-t" class="field" autocomplete="off" spellcheck="false" placeholder="שם הכיתה">` : ""}
         <div class="mdlbtns"><button class="btn ghost" id="mdl-c">ביטול</button><button class="btn danger" id="mdl-n" disabled>המשך</button></div></div>`;
       const inp = wrap.querySelector("#mdl-t"), nx = wrap.querySelector("#mdl-n");
+      if (!inp) { nx.disabled = false; nx.focus(); wrap.querySelector("#mdl-c").onclick = close; nx.onclick = () => step2(""); return; }
       inp.oninput = () => { nx.disabled = !ok(inp.value); };
       wrap.querySelector("#mdl-c").onclick = close; nx.onclick = () => { if (ok(inp.value)) step2(inp.value); }; inp.focus();
     };
@@ -208,7 +209,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
           <label for="f-w">תשובות שגויות <span class="opt">(אחת בכל שורה, לפחות אחת)</span></label><textarea id="f-w" class="field" rows="4">${esc(q ? (q.wrong || []).join("\n") : "")}</textarea>
           <label for="f-e">הסבר <span class="opt">(רשות, מוצג אחרי התשובה)</span></label><textarea id="f-e" class="field" rows="2">${esc(q ? q.exp : "")}</textarea>
           <label for="f-h">רמז <span class="opt">(רשות)</span></label><input id="f-h" class="field" value="${esc(q ? q.hint : "")}">
-          <p class="sub" style="margin:18px 0 0">בכרטיסיות אי אפשר "לסמן" תשובה, ולפעמים התשובה במבחן היא "כל התשובות נכונות". כאן אפשר לנסח את הכרטיסייה בנפרד. אם משאירים ריק, הכרטיסייה תשתמש בשאלה ובתשובה של המבחן.</p>
+          <p class="sub" style="margin:18px 0 0">שאלה שמסומנת כמתאימה לכרטיסייה נכנסת גם לכרטיסיות וגם למשחק ההתאמה, ולכן היא צריכה להיות שאלה אחת ותשובה אחת קצרה וברורה (עד כ־90 תווים לשאלה ו־70 לתשובה). בכרטיסייה אי אפשר "לסמן" תשובה, ולכן אם השאלה במבחן היא "סמן..." או שהתשובה היא "כל התשובות נכונות", כאן כותבים ניסוח אחר לכרטיסייה. ריק = כמו במבחן.</p>
           <label class="chkrow"><input type="checkbox" id="f-ic" ${q && q.in_cards === false ? "" : "checked"}> השאלה מתאימה לכרטיסייה ולמשחק ההתאמה <span class="opt">(אם לא, היא תופיע רק במבחנים ובמרוץ)</span></label>
           <label for="f-cq">שאלה לכרטיסייה <span class="opt">(רשות)</span></label><textarea id="f-cq" class="field" rows="2">${esc(q ? q.card_q || "" : "")}</textarea>
           <label for="f-ca">תשובה לכרטיסייה <span class="opt">(רשות)</span></label><textarea id="f-ca" class="field" rows="2">${esc(q ? q.card_a || "" : "")}</textarea>
@@ -219,6 +220,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       $("#qf2").onsubmit = async e => {
         e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: $("#f-a").value,
           wrong: $("#f-w").value.split("\n").map(x => x.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, in_cards: $("#f-ic").checked, card_q: $("#f-cq").value, card_a: $("#f-ca").value, level: q ? q.level : null };
+        if (row.in_cards && !row.card_a.trim() && /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשובה|אין תשובה|אף אחת|אף אחד|כולן)/.test(row.a)) { $("#qe").textContent = "התשובה במבחן היא \"כל התשובות נכונות\" או דומה לה. כדי שהשאלה תהיה בכרטיסייה צריך לכתוב תשובה לכרטיסייה, או לבטל את הסימון \"מתאימה לכרטיסייה\"."; $("#qe").hidden = false; return; }
         if (row.q.trim().length < 2 || !row.a.trim() || !row.wrong.length) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
         $("#qsv").disabled = true;
         if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : "נשמרה כטיוטה. אפשר לפרסם מהרשימה")) questionsTab(mg); else $("#qsv").disabled = false;
@@ -344,17 +346,18 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       const ids = [...st.checked].filter(id => c.rows.some(r => r.id === id)), names = ids.map(id => c.rows.find(r => r.id === id).name);
       if (!ids.length) return;
       const cl = c.cls, list = names.slice(0, 8).map(esc).join(", ") + (names.length > 8 ? " ועוד " + (names.length - 8) : "");
-      danger({ title: ids.length === 1 ? "מחיקת חניך" : "מחיקת " + ids.length + " חניכים", name: cl.name, code: cl.join_code,
+      danger({ title: ids.length === 1 ? "מחיקת חניך" : "מחיקת " + ids.length + " חניכים",
         body: `<p>יימחקו לצמיתות החשבונות והנתונים של: <b>${list}</b>.</p><p class="sub">אפשר גם רק להסיר מהכיתה (בפירוט של החניך), ואז החשבון והנתונים נשמרים.</p>`,
         final: `למחוק ${ids.length === 1 ? "את החניך" : ids.length + " חניכים"} <b>${list}</b> לצמיתות?`, yes: ids.length === 1 ? "כן, למחוק" : "כן, למחוק " + ids.length + " חניכים",
-        onOk: async typed => { const r = await run("cmd_delete_members", { p_class: cl.id, p_users: ids, p_confirm: typed }, "נמחקו " + peopleN(ids.length)); if (r) c.reload(); return !!r; } });
+        onOk: async () => { const r = await run("cmd_delete_members", { p_class: cl.id, p_users: ids }, "נמחקו " + peopleN(ids.length)); if (r) c.reload(); return !!r; } });
     }
     function drawUsers() {
       main.innerHTML = `
         <input id="adm-s" class="field adm-search" type="search" placeholder="חיפוש לפי שם" aria-label="חיפוש משתתף לפי שם" value="${esc(st.q)}">
         <div id="adm-bulk" class="adm-bulk" hidden><b id="adm-bn"></b><button class="btn danger" id="adm-del">מחיקת הנבחרים</button><button class="chip" id="adm-clr">ביטול הבחירה</button></div>
         <div class="adm-scroll"><table class="adm-tbl"><thead><tr><th class="adm-chk"><input type="checkbox" id="adm-all" aria-label="בחירת כל החניכים ברשימה"></th>${COLS.map(x => `<th class="${x[2]}" aria-sort="${st.key === x[0] ? (st.dir > 0 ? "ascending" : "descending") : "none"}"><button class="adm-th" data-k="${x[0]}">${x[1]}<i>${st.key === x[0] ? (st.dir > 0 ? "▲" : "▼") : ""}</i></button></th>`).join("")}</tr></thead><tbody id="adm-tb">${bodyRows()}</tbody></table></div>
-        <p class="sub adm-note">לחיצה על שם פותחת את הפירוט של המשתתף. ציון מותאם הוא הציון שאפשר להסיק בביטחון מתוך מספר התשובות: מי שענה נכון על 3 שאלות מתוך 3 יקבל ציון נמוך ממי שענה נכון על 45 מתוך 50. הדירוג כאן לפי הציון המותאם.</p>`;
+        <p class="sub adm-note">לחיצה על שם פותחת את הפירוט של המשתתף.</p>
+        <details class="adm-how"><summary>איך עובד "ציון מותאם" והדירוג?</summary><p>אחוז הצלחה לבד לא הוגן: מי שענה על 3 שאלות והצליח בכולן יש לו 100%, אבל אי אפשר לדעת עוד אם הוא באמת חזק. לכן הטבלה מדורגת לפי ציון מותאם, שמתחשב גם בכמה שאלות נענו. ככל שיש יותר תשובות, הציון המותאם מתקרב לאחוז ההצלחה האמיתי, ומעט תשובות מורידות אותו.</p><p>דוגמאות: 3 נכונות מתוך 3 נותן 44. 10 מתוך 10 נותן 72. 50 מתוך 50 נותן 93. 45 מתוך 50 (90%) נותן 79. לכן חניך שענה על 50 שאלות ב־90% מדורג מעל חניך שענה על 3 שאלות ב־100%, ומי שימשיך לענות נכון יעלה בהדרגה. החישוב הוא הגבול התחתון של רווח סמך של 95%.</p></details>`;
       $("#adm-s").oninput = e => { st.q = e.target.value; $("#adm-tb").innerHTML = bodyRows(); bindRows(); bulkBar(); };
       $("#adm-all").onchange = e => { sorted().forEach(r => e.target.checked ? st.checked.add(r.id) : st.checked.delete(r.id)); $("#adm-tb").innerHTML = bodyRows(); bindRows(); bulkBar(); };
       $("#adm-clr").onclick = () => { st.checked.clear(); $("#adm-tb").innerHTML = bodyRows(); bindRows(); bulkBar(); };

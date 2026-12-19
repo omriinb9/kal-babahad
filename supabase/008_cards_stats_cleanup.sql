@@ -77,7 +77,7 @@ begin
 end $$;
 
 -- ---------- מחיקה מרוכזת ואיפוס כיתה ----------
--- הגנה בשרת: חובה להקליד את שם הכיתה (או את הקוד שלה). נמחקים רק חניכים של הכיתה הזו, אף פעם לא מפקדים או מנהלי-על.
+-- הגנה בשרת: איפוס או מחיקה של כיתה שלמה דורשים את שם הכיתה (או הקוד שלה). נמחקים רק חניכים של הכיתה הזו, אף פעם לא מפקדים או מנהלי-על.
 create or replace function public._confirm_class(p_class uuid, p_confirm text) returns void
 language plpgsql security definer set search_path = public stable as $$
 declare c classes; t text := lower(trim(coalesce(p_confirm, '')));
@@ -87,13 +87,13 @@ begin
   if t = '' or (t <> lower(trim(c.name)) and t <> lower(c.join_code)) then raise exception 'bad_confirm'; end if;
 end $$;
 
--- מחיקת חשבונות של חניכים נבחרים (כולל כל הנתונים שלהם). מחזיר כמה נמחקו.
-create or replace function public.cmd_delete_members(p_class uuid, p_users uuid[], p_confirm text) returns int
+-- מחיקת חשבונות של חניכים נבחרים (כולל כל הנתונים שלהם). מחזיר כמה נמחקו. האישור הכפול נעשה באפליקציה.
+drop function if exists public.cmd_delete_members(uuid, uuid[], text);
+create or replace function public.cmd_delete_members(p_class uuid, p_users uuid[]) returns int
 language plpgsql security definer set search_path = public, auth as $$
 declare ids uuid[]; n int;
 begin
   if not coalesce(_can_manage(p_class), false) then raise exception 'forbidden'; end if;
-  perform _confirm_class(p_class, p_confirm);
   if coalesce(array_length(p_users, 1), 0) = 0 then raise exception 'bad_user'; end if;
   if array_length(p_users, 1) > 500 then raise exception 'too_many'; end if;
   select coalesce(array_agg(id), '{}') into ids from profiles where id = any(p_users) and class_id = p_class and role = 'trainee';
@@ -124,5 +124,5 @@ begin
 end $$;
 
 revoke all on function public._confirm_class(uuid, text) from public, anon, authenticated;
-revoke all on function public.cmd_delete_members(uuid, uuid[], text), public.cmd_reset_class(uuid, text, text) from public, anon;
-grant execute on function public.cmd_delete_members(uuid, uuid[], text), public.cmd_reset_class(uuid, text, text) to authenticated;
+revoke all on function public.cmd_delete_members(uuid, uuid[]), public.cmd_reset_class(uuid, text, text) from public, anon;
+grant execute on function public.cmd_delete_members(uuid, uuid[]), public.cmd_reset_class(uuid, text, text) to authenticated;

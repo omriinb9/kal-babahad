@@ -9,7 +9,7 @@ let toastT;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); };
 
 // ניסוח לכרטיסייה (שאלה ותשובה). אם לא הוגדר ניסוח נפרד, משתמשים בשאלה ובתשובה של המבחן
-const cardQs = () => Q.filter(q => q.in_cards !== false); // שאלות שמתאימות לכרטיסייה ולמשחק ההתאמה
+const cardQs = () => Q.filter(q => q.in_cards !== false && !LAST.test(ca(q))); // שאלות שמתאימות לכרטיסייה ולמשחק ההתאמה
 const cq = q => q.card_q || q.q, ca = q => q.card_a || q.a;
 // בחירת כמה נושאים: קבוצה ריקה = הכול
 const inSel = (set, q) => !set.size || set.has(q.topic);
@@ -355,21 +355,21 @@ function session(deck, saved) {
               ${q.hint ? `<div class="hint" id="hint" hidden>רמז: ${esc(q.hint)}</div><button class="hintbtn" id="hb">צריך רמז?</button>` : ""}
               <div class="tapnote">הקשה מציגה את התשובה</div>
             </div>
-            <div class="face back ${(q.exp || "").length > 120 ? "scroll" : ""}">
+            <div class="face back">
               <span class="tag">תשובה</span>
               <div class="qtext ${ca(q).length > 40 ? "long" : ""}">${esc(ca(q))}</div>
-              ${q.exp ? `<div class="exp">${esc(q.exp)}</div>` : ""}
             </div>
           </div>
         </div>
       </div>
+      ${q.exp ? `<div class="expbelow" id="expb" hidden><b>הסבר</b>${esc(q.exp)}</div>` : ""}
       <div class="answers">
         <button class="btn yes" id="yes">ידעתי</button>
         <button class="btn no" id="no">עוד לא</button>
       </div>
       <p class="swipehelp">אפשר גם להחליק: ימינה ידעתי, שמאלה עוד לא</p>`;
     const card = $("#card");
-    const flip = () => card.classList.toggle("flip");
+    const flip = () => { card.classList.toggle("flip"); const eb = $("#expb"); if (eb) eb.hidden = !card.classList.contains("flip"); };
     const hb = $("#hb");
     if (hb) hb.addEventListener("click", e => { e.stopPropagation(); $("#hint").hidden = false; hb.remove(); });
     card.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
@@ -564,10 +564,11 @@ function games() {
 
 function matchGame() {
   // זוגות קצרים וברורים בלבד: שאלה קצרה, תשובה קצרה שאינה "כל התשובות נכונות", וכל תשובה שונה מהאחרות
-  const okPair = q => cq(q).length <= 80 && ca(q).length <= 60 && !LAST.test(ca(q));
+  const okPair = q => cq(q).length <= 90 && ca(q).length <= 70;
+  const want = innerWidth >= 700 ? 6 : 5; // 6 זוגות במחשב, 5 בטלפון
   const pairs = [];
-  for (const q of shuffle(cardQs().filter(okPair).concat(cardQs().filter(x => !okPair(x))))) {
-    if (pairs.length < 4 && !pairs.some(p => ca(p) === ca(q) || cq(p) === cq(q))) pairs.push(q);
+  for (const q of [...shuffle(cardQs().filter(okPair)), ...shuffle(cardQs().filter(x => !okPair(x)))]) {
+    if (pairs.length < want && !pairs.some(p => ca(p) === ca(q) || cq(p) === cq(q))) pairs.push(q);
   }
   const N = pairs.length;
   const tiles = [...pairs.map(p => ({ id: p.id, side: "q", text: cq(p) })), ...shuffle(pairs).map(p => ({ id: p.id, side: "a", text: ca(p) }))];
@@ -575,7 +576,7 @@ function matchGame() {
   view.innerHTML = `
     <div class="deckhead"><button class="chip" id="quit">יציאה</button><span id="mt">0 שניות</span><span id="mm">טעויות: 0</span></div>
     <p class="sub">בוחרים שאלה ואז את התשובה שלה.</p>
-    <div class="mgrid">${tiles.map((t, k) => `<button class="tile ${t.side}" data-k="${k}">${esc(t.text)}</button>`).join("")}</div>`;
+    <div class="mgrid" style="--rows:${N}">${tiles.map((t, k) => `<button class="tile ${t.side}" data-k="${k}">${esc(t.text)}</button>`).join("")}</div>`;
   const tick = setInterval(() => { const el = $("#mt"); if (!el) return clearInterval(tick); el.textContent = Math.round((Date.now() - t0) / 1000) + " שניות"; }, 500);
   $("#quit").onclick = () => { clearInterval(tick); games(); };
   view.querySelectorAll(".tile").forEach(b => b.onclick = () => {
