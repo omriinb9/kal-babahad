@@ -154,3 +154,6 @@ select.field{min-height:44px;padding-block:8px}
 .ansdel:disabled{opacity:.3;cursor:default}
 @media (hover:hover){.ansdel:not(:disabled):hover{color:var(--red-d);background:var(--soft)}}
 #f-add[hidden]{display:none}
+
+.oldcard{margin:12px 0 0;padding:12px 14px;background:var(--soft);border-radius:var(--r-sm);font-size:14px;line-height:1.5}
+.oldcard p{margin:6px 0;color:var(--mute)}

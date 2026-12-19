@@ -7,33 +7,36 @@ alter table public.questions add column if not exists card_q text;
 alter table public.questions add column if not exists card_a text;
 -- in_cards = false: השאלה לא מתאימה לכרטיסייה ולמשחק ההתאמה, והיא נשארת במבחנים ובמשחק המרוץ.
 alter table public.questions add column if not exists in_cards boolean not null default true;
+-- card_only = true: כרטיסייה בלבד (שאלה ותשובה, בלי תשובות שגויות). מופיעה בכרטיסיות ובמשחק ההתאמה, לא במבחנים ולא במרוץ.
+alter table public.questions add column if not exists card_only boolean not null default false;
 
 create or replace function public.adm_questions() returns json
 language plpgsql security definer set search_path = public stable as $$
 begin
   perform _need_role(array['super']);
   return (select coalesce(json_agg(r order by r.sort, r.num, r.id), '[]') from (
-    select id, num, topic, subtopic, q, a, wrong, exp, hint, level, published, sort, pos, card_q, card_a, in_cards from questions where active) r);
+    select id, num, topic, subtopic, q, a, wrong, exp, hint, level, published, sort, pos, card_q, card_a, in_cards, card_only from questions where active) r);
 end $$;
 
 create or replace function public.adm_save_question(p_row jsonb) returns json
 language plpgsql security definer set search_path = public as $$
-declare qid text := nullif(p_row->>'id', ''); w jsonb := coalesce(p_row->'wrong', '[]');
+declare qid text := nullif(p_row->>'id', ''); w jsonb := coalesce(p_row->'wrong', '[]'); co boolean := coalesce((p_row->>'card_only')::boolean, false);
 begin
   perform _need_role(array['super']);
   if length(trim(coalesce(p_row->>'q', ''))) < 2 or length(trim(coalesce(p_row->>'a', ''))) < 1 then raise exception 'bad_question'; end if;
-  if jsonb_typeof(w) <> 'array' or jsonb_array_length(w) < 1 then raise exception 'bad_question'; end if;
+  if co then w := '[]'::jsonb; end if;
+  if jsonb_typeof(w) <> 'array' or (not co and jsonb_array_length(w) < 1) then raise exception 'bad_question'; end if;
   if qid is null then
     qid := 'q-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 10);
-    insert into questions(id, topic, subtopic, q, a, wrong, exp, hint, level, card_q, card_a, in_cards, active, published, sort, updated_at)
+    insert into questions(id, topic, subtopic, q, a, wrong, exp, hint, level, card_q, card_a, in_cards, card_only, active, published, sort, updated_at)
     values (qid, coalesce(nullif(trim(p_row->>'topic'), ''), 'כללי'), coalesce(trim(p_row->>'subtopic'), ''), trim(p_row->>'q'), trim(p_row->>'a'),
       w, coalesce(trim(p_row->>'exp'), ''), coalesce(trim(p_row->>'hint'), ''), nullif(p_row->>'level', '')::int,
-      nullif(trim(coalesce(p_row->>'card_q', '')), ''), nullif(trim(coalesce(p_row->>'card_a', '')), ''), coalesce((p_row->>'in_cards')::boolean, true), true, false,
+      nullif(trim(coalesce(p_row->>'card_q', '')), ''), nullif(trim(coalesce(p_row->>'card_a', '')), ''), co or coalesce((p_row->>'in_cards')::boolean, true), co, true, false,
       coalesce((select max(sort) from questions), 0) + 1, now());
   else
     update questions set topic = coalesce(nullif(trim(p_row->>'topic'), ''), 'כללי'), subtopic = coalesce(trim(p_row->>'subtopic'), ''),
       q = trim(p_row->>'q'), a = trim(p_row->>'a'), wrong = w, exp = coalesce(trim(p_row->>'exp'), ''), hint = coalesce(trim(p_row->>'hint'), ''),
-      level = nullif(p_row->>'level', '')::int, in_cards = coalesce((p_row->>'in_cards')::boolean, true),
+      level = nullif(p_row->>'level', '')::int, in_cards = co or coalesce((p_row->>'in_cards')::boolean, true), card_only = co,
       card_q = nullif(trim(coalesce(p_row->>'card_q', '')), ''), card_a = nullif(trim(coalesce(p_row->>'card_a', '')), ''), updated_at = now()
     where id = qid;
     if not found then raise exception 'bad_question'; end if;

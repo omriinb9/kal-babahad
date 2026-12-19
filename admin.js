@@ -171,15 +171,15 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
   async function questionsTab(mg) {
     const r = await run("adm_questions"); if (!r) { mg.innerHTML = `<p class="sub">הטעינה נכשלה.</p>`; return; }
     const qs = r.r || []; let filt = "all", search = "";
-    mg.innerHTML = `<div class="inrow" style="margin-bottom:10px"><button class="btn" id="qnew" style="flex:1">שאלה חדשה</button></div>
-      <p class="sub">שאלה חדשה נשמרת כטיוטה, והחניכים רואים אותה רק אחרי פרסום.</p>
+    mg.innerHTML = `<div class="inrow" style="margin-bottom:10px"><button class="btn" id="qnew" style="flex:1">שאלה חדשה</button><button class="btn ghost" id="qcard" style="flex:1">כרטיסייה חדשה</button></div>
+      <p class="sub">שאלה חדשה או כרטיסייה חדשה נשמרות כטיוטה, והחניכים רואים אותן רק אחרי פרסום. כרטיסייה היא שאלה ותשובה בלבד, והיא מופיעה בכרטיסיות ובמשחק ההתאמה, לא במבחנים ולא במרוץ.</p>
       <div class="chips" id="qf">${[["all", "הכול"], ["draft", "טיוטות"], ["pub", "מפורסמות"]].map(f => `<button class="chip ${f[0] === "all" ? "on" : ""}" data-f="${f[0]}">${f[1]}</button>`).join("")}</div>
       <input id="qs" class="field adm-search" type="search" placeholder="חיפוש בטקסט השאלה" aria-label="חיפוש שאלה">
       <div id="ql"></div>`;
     const list = () => {
       const rs = qs.filter(q => (filt === "all" || (filt === "draft") === !q.published) && (!search || (q.q + q.a).includes(search)));
       $("#ql").innerHTML = rs.length ? rs.map(q => `<div class="mgq" data-id="${esc(q.id)}">
-        <div><span class="badge ${q.published ? "pub" : "draft"}">${q.published ? "מפורסמת" : "טיוטה"}</span> <small>${esc(q.topic || "")}</small>
+        <div><span class="badge ${q.published ? "pub" : "draft"}">${q.published ? "מפורסמת" : "טיוטה"}</span>${q.card_only ? ` <span class="badge">כרטיסייה</span>` : ""} <small>${esc(q.topic || "")}</small>
           <p>${esc(q.q)}</p><small>תשובה: ${esc(q.a)}</small></div>
         <div class="mgact"><button class="chip" data-a="edit">עריכה</button><button class="chip" data-a="pub">${q.published ? "ביטול פרסום" : "פרסום"}</button><button class="chip" data-a="del">מחיקה</button></div></div>`).join("") : `<p class="sub">אין שאלות להצגה.</p>`;
       $("#ql").querySelectorAll(".mgq").forEach(el => {
@@ -196,30 +196,31 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
     $("#qf").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filt = b.dataset.f; $("#qf").querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b)); list(); });
     $("#qs").oninput = e => { search = e.target.value.trim(); list(); };
     $("#qnew").onclick = () => edit(null);
+    $("#qcard").onclick = () => edit(null, true);
     list();
-    function edit(q) {
+    function edit(q, cardNew) {
+      const cardOnly = cardNew || !!(q && q.card_only);
       const topics = [...new Set(qs.map(x => x.topic).filter(Boolean))];
       mg.innerHTML = `<button class="chip adm-back" id="qback">חזרה לרשימה</button>
-        <h2 class="adm-title">${q ? "עריכת שאלה" : "שאלה חדשה"}</h2>
+        <h2 class="adm-title">${cardOnly ? (q ? "עריכת כרטיסייה" : "כרטיסייה חדשה") : q ? "עריכת שאלה" : "שאלה חדשה"}</h2>
         <form id="qf2" novalidate>
           <label for="f-topic">נושא</label><input id="f-topic" class="field" list="tl" value="${esc(q ? q.topic : topics[0] || "")}"><datalist id="tl">${topics.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
           <label for="f-sub">תת־נושא <span class="opt">(רשות)</span></label><input id="f-sub" class="field" value="${esc(q ? q.subtopic : "")}">
           <label for="f-q">השאלה</label><textarea id="f-q" class="field" rows="3">${esc(q ? q.q : "")}</textarea>
-          <fieldset class="ansbox"><legend>תשובות <span class="opt">(העיגול מסמן את התשובה הנכונה. צריך לפחות תשובה שגויה אחת)</span></legend>
-            <div id="f-ans"></div><button type="button" class="chip" id="f-add">+ הוספת תשובה</button></fieldset>
+          ${cardOnly ? `<label for="f-ca1">התשובה</label><textarea id="f-ca1" class="field" rows="3">${esc(q ? q.a : "")}</textarea>` : `<fieldset class="ansbox"><legend>תשובות <span class="opt">(העיגול מסמן את התשובה הנכונה. צריך לפחות תשובה שגויה אחת)</span></legend>
+            <div id="f-ans"></div><button type="button" class="chip" id="f-add">+ הוספת תשובה</button></fieldset>`}
           <label for="f-e">הסבר <span class="opt">(רשות, מוצג אחרי התשובה)</span></label><textarea id="f-e" class="field" rows="2">${esc(q ? q.exp : "")}</textarea>
           <label for="f-h">רמז <span class="opt">(רשות)</span></label><input id="f-h" class="field" value="${esc(q ? q.hint : "")}">
-          <p class="sub" style="margin:18px 0 0">שאלה שמסומנת כמתאימה לכרטיסייה נכנסת גם לכרטיסיות וגם למשחק ההתאמה, ולכן היא צריכה להיות שאלה אחת ותשובה אחת קצרה וברורה (עד כ־90 תווים לשאלה ו־70 לתשובה). בכרטיסייה אי אפשר "לסמן" תשובה, ולכן אם השאלה במבחן היא "סמן..." או שהתשובה היא "כל התשובות נכונות", כאן כותבים ניסוח אחר לכרטיסייה. ריק = כמו במבחן.</p>
-          <label class="chkrow"><input type="checkbox" id="f-ic" ${q && q.in_cards === false ? "" : "checked"}> השאלה מתאימה לכרטיסייה ולמשחק ההתאמה <span class="opt">(אם לא, היא תופיע רק במבחנים ובמרוץ)</span></label>
-          <label for="f-cq">שאלה לכרטיסייה <span class="opt">(רשות)</span></label><textarea id="f-cq" class="field" rows="2">${esc(q ? q.card_q || "" : "")}</textarea>
-          <label for="f-ca">תשובה לכרטיסייה <span class="opt">(רשות)</span></label><textarea id="f-ca" class="field" rows="2">${esc(q ? q.card_a || "" : "")}</textarea>
+          ${cardOnly ? `<p class="sub" style="margin:18px 0 0">כרטיסייה היא שאלה ותשובה בלבד. היא מופיעה בכרטיסיות ובמשחק ההתאמה, ולא במבחנים ובמרוץ. כדאי לשמור על שאלה קצרה ותשובה קצרה, כדי שיהיה נוח גם במשחק ההתאמה.</p>` : `<label class="chkrow"><input type="checkbox" id="f-ic" ${q && q.in_cards === false ? "" : "checked"}> השאלה מתאימה לכרטיסייה ולמשחק ההתאמה <span class="opt">(כרטיסייה בנויה מהשאלה ומהתשובה שסומנה כנכונה, ולכן התשובה צריכה להיות קצרה וברורה. אם לא מסומן, השאלה תופיע רק במבחנים ובמרוץ)</span></label>
+          ${q && (q.card_q || q.card_a) ? `<div class="oldcard"><b>לשאלה הזאת יש ניסוח כרטיסייה ישן שעדיין בשימוש:</b><p>${esc(q.card_q || q.q)}</p><p>${esc(q.card_a || q.a)}</p><label class="chkrow"><input type="checkbox" id="f-clr"> למחוק את הניסוח הישן ולהשתמש בשאלה ובתשובה שסומנה</label></div>` : ""}`}
           <p class="err" id="qe" hidden></p>
           <button class="btn" id="qsv" style="margin-top:14px">${q ? "שמירה" : "שמירה כטיוטה"}</button>
         </form>`;
+      if (!cardOnly) {
       // רשימת תשובות: שורה לכל תשובה, עיגול לסימון הנכונה, ואפשרות להוסיף ולמחוק שורות
       let ans = [];
-      if (q) { const w = (q.wrong || []).filter(Boolean).map(t => ({ t, ok: false })); const at = Math.min(q.pos != null ? q.pos : 0, w.length); w.splice(at, 0, { t: q.a, ok: true }); ans = w; }
-      else ans = [{ t: "", ok: false }];
+      if (q && !cardOnly) { const w = (q.wrong || []).filter(Boolean).map(t => ({ t, ok: false })); const at = Math.min(q.pos != null ? q.pos : 0, w.length); w.splice(at, 0, { t: q.a, ok: true }); ans = w; }
+      else ans = cardOnly ? [] : [{ t: "", ok: false }];
       const drawAns = focus => {
         $("#f-ans").innerHTML = ans.map((r, k) => `<div class="ansrow${r.ok ? " is-ok" : ""}">
           <input type="radio" name="f-right" class="ansradio" data-k="${k}" ${r.ok ? "checked" : ""} aria-label="סימון תשובה ${k + 1} כנכונה">
@@ -234,15 +235,16 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       };
       drawAns();
       $("#f-add").onclick = () => { ans.push({ t: "", ok: false }); drawAns(true); };
+      }
       $("#qback").onclick = () => questionsTab(mg);
       $("#qf2").onsubmit = async e => {
-        e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: (ans.find(r => r.ok && r.t.trim()) || { t: "" }).t,
-          wrong: ans.filter(r => !r.ok).map(r => r.t.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, in_cards: $("#f-ic").checked, card_q: $("#f-cq").value, card_a: $("#f-ca").value, level: q ? q.level : null };
-        if (!ans.some(r => r.ok && r.t.trim())) { $("#qe").textContent = ans.some(r => r.ok) ? "התשובה שסומנה כנכונה ריקה." : "צריך לסמן בעיגול איזו תשובה היא הנכונה."; $("#qe").hidden = false; return; }
-        if (row.in_cards && !row.card_a.trim() && /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשובה|אין תשובה|אף אחת|אף אחד|כולן)/.test(row.a)) { $("#qe").textContent = "התשובה במבחן היא \"כל התשובות נכונות\" או דומה לה. כדי שהשאלה תהיה בכרטיסייה צריך לכתוב תשובה לכרטיסייה, או לבטל את הסימון \"מתאימה לכרטיסייה\"."; $("#qe").hidden = false; return; }
-        if (row.q.trim().length < 2 || !row.a.trim() || !row.wrong.length) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
+        e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: cardOnly ? $("#f-ca1").value : (ans.find(r => r.ok && r.t.trim()) || { t: "" }).t,
+          wrong: cardOnly ? [] : ans.filter(r => !r.ok).map(r => r.t.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, card_only: cardOnly, in_cards: cardOnly || $("#f-ic").checked, card_q: cardOnly || !q || ($("#f-clr") && $("#f-clr").checked) ? "" : q.card_q || "", card_a: cardOnly || !q || ($("#f-clr") && $("#f-clr").checked) ? "" : q.card_a || "", level: q ? q.level : null };
+        if (!cardOnly && !ans.some(r => r.ok && r.t.trim())) { $("#qe").textContent = ans.some(r => r.ok) ? "התשובה שסומנה כנכונה ריקה." : "צריך לסמן בעיגול איזו תשובה היא הנכונה."; $("#qe").hidden = false; return; }
+        if (!cardOnly && row.in_cards && !row.card_a.trim() && /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשובה|אין תשובה|אף אחת|אף אחד|כולן)/.test(row.a)) { $("#qe").textContent = "התשובה במבחן היא \"כל התשובות נכונות\" או דומה לה. כדי שהשאלה תהיה בכרטיסייה צריך לכתוב תשובה לכרטיסייה, או לבטל את הסימון \"מתאימה לכרטיסייה\"."; $("#qe").hidden = false; return; }
+        if (row.q.trim().length < 2 || !row.a.trim() || (!cardOnly && !row.wrong.length)) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
         $("#qsv").disabled = true;
-        if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : "נשמרה כטיוטה. אפשר לפרסם מהרשימה")) questionsTab(mg); else $("#qsv").disabled = false;
+        if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : cardOnly ? "הכרטיסייה נשמרה כטיוטה. אפשר לפרסם מהרשימה" : "נשמרה כטיוטה. אפשר לפרסם מהרשימה")) questionsTab(mg); else $("#qsv").disabled = false;
       };
     }
   }

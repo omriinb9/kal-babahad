@@ -9,6 +9,7 @@ let toastT;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); };
 
 // ניסוח לכרטיסייה (שאלה ותשובה). אם לא הוגדר ניסוח נפרד, משתמשים בשאלה ובתשובה של המבחן
+const quizQs = () => Q.filter(q => !q.card_only); // כרטיסייה בלבד (בלי תשובות שגויות) לא מופיעה במבחנים ובמרוץ
 const cardQs = () => Q.filter(q => q.in_cards !== false && !LAST.test(ca(q))); // שאלות שמתאימות לכרטיסייה ולמשחק ההתאמה
 const cq = q => q.card_q || q.q, ca = q => q.card_a || q.a;
 // בחירת כמה נושאים: קבוצה ריקה = הכול
@@ -450,7 +451,7 @@ const LAST = /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשו
 function optionsFor(q, n = 4) {
   let wrong = (q.wrong || []).filter(Boolean);
   if (wrong.length < n - 1) {
-    const pool = shuffle(Q.filter(x => x.id !== q.id && x.a !== q.a && !wrong.includes(x.a)));
+    const pool = shuffle(quizQs().filter(x => x.id !== q.id && x.a !== q.a && !wrong.includes(x.a)));
     pool.sort((a, b) => (b.topic === q.topic) - (a.topic === q.topic));
     wrong = wrong.concat(pool.slice(0, n - 1 - wrong.length).map(x => x.a));
   }
@@ -460,12 +461,12 @@ function optionsFor(q, n = 4) {
   return [...shuffle(free), ...fixed];
 }
 const LET = ["א", "ב", "ג", "ד", "ה", "ו"];
-function topicChips(id, set) {
-  return `<div class="chips" id="${id}" role="group" aria-label="בחירת נושאים. אפשר לבחור כמה">${["all", ...topics].map(t =>
+function topicChips(id, set, list = topics) {
+  return `<div class="chips" id="${id}" role="group" aria-label="בחירת נושאים. אפשר לבחור כמה">${["all", ...list].map(t =>
     `<button class="chip ${t === "all" ? !set.size : set.has(t) ? "on" : ""}" data-v="${esc(t)}" aria-pressed="${t === "all" ? !set.size : set.has(t)}">${t === "all" ? "הכול" : esc(t)}</button>`).join("")}</div>`;
 }
 // "הכול" מנקה את הבחירה; נושא מוסיף או מסיר. כשלא נשאר נושא מסומן חוזרים ל"הכול"
-function bindChips(id, set) {
+function bindChips(id, set, list = topics) {
   const paint = () => view.querySelectorAll(`#${id} .chip`).forEach(x => {
     const on = x.dataset.v === "all" ? !set.size : set.has(x.dataset.v);
     x.classList.toggle("on", on); x.setAttribute("aria-pressed", on);
@@ -473,25 +474,26 @@ function bindChips(id, set) {
   view.querySelectorAll(`#${id} .chip`).forEach(b => b.onclick = () => {
     const v = b.dataset.v;
     if (v === "all") set.clear(); else if (set.has(v)) set.delete(v); else set.add(v);
-    if (set.size === topics.length) set.clear();
+    if (set.size === list.length) set.clear();
     paint();
   });
 }
 
 /* ---------- מבחנים ---------- */
+const quizTopics = () => [...new Set(quizQs().map(q => q.topic))];
 let qzTopic = new Set(), qzCount = "10";
 function quizSetup() {
   view.innerHTML = `
     <h1>מבחן</h1>
     <p class="sub">שאלות אמריקאיות, משוב מיידי עם הסבר, ובסוף ציון וסיכום טעויות.</p>
-    <h2>נושאים <small class="sub">אפשר לבחור כמה</small></h2>${topicChips("qt", qzTopic)}
+    <h2>נושאים <small class="sub">אפשר לבחור כמה</small></h2>${topicChips("qt", qzTopic, quizTopics())}
     <h2>כמה שאלות</h2>
     <div class="chips" id="qc">${["10", "20", "all"].map(c => `<button class="chip ${c === qzCount ? "on" : ""}" data-v="${c}">${c === "all" ? "כל השאלות" : c}</button>`).join("")}</div>
     <button class="btn" id="go">התחל מבחן</button>`;
-  bindChips("qt", qzTopic);
+  bindChips("qt", qzTopic, quizTopics());
   view.querySelectorAll("#qc .chip").forEach(b => b.onclick = () => { qzCount = b.dataset.v; view.querySelectorAll("#qc .chip").forEach(x => x.classList.toggle("on", x === b)); });
   $("#go").onclick = () => {
-    let qs = shuffle(Q.filter(q => inSel(qzTopic, q)));
+    let qs = shuffle(quizQs().filter(q => inSel(qzTopic, q)));
     if (qzCount !== "all") qs = qs.slice(0, +qzCount);
     if (!qs.length) return toast("אין שאלות בנושאים שנבחרו");
     quizRun(qs);
@@ -605,7 +607,7 @@ function matchGame() {
 // במרוץ יש לחץ זמן: קודם שאלות קצרות עם תשובות קצרות, והארוכות בסוף
 function raceDeck() {
   const short = q => q.q.length <= 150 && [q.a, ...(q.wrong || [])].every(o => String(o).length <= 90);
-  const all = shuffle(Q);
+  const all = shuffle(quizQs());
   return [...all.filter(short), ...all.filter(q => !short(q))];
 }
 function raceGame() {
