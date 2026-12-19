@@ -172,7 +172,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
     const r = await run("adm_questions"); if (!r) { mg.innerHTML = `<p class="sub">הטעינה נכשלה.</p>`; return; }
     const qs = r.r || []; let filt = "all", search = "";
     mg.innerHTML = `<div class="inrow" style="margin-bottom:10px"><button class="btn" id="qnew" style="flex:1">שאלה חדשה</button><button class="btn ghost" id="qcard" style="flex:1">כרטיסייה חדשה</button></div>
-      <p class="sub">שאלה חדשה או כרטיסייה חדשה נשמרות כטיוטה, והחניכים רואים אותן רק אחרי פרסום. כרטיסייה היא שאלה ותשובה בלבד, והיא מופיעה בכרטיסיות ובמשחק ההתאמה, לא במבחנים ולא במרוץ.</p>
+      <p class="sub">שאלה חדשה או כרטיסייה חדשה מתפרסמות מיד והחניכים רואים אותן. אפשר לבטל פרסום מהרשימה. כרטיסייה היא שאלה ותשובה בלבד, והיא מופיעה בכרטיסיות ובמשחק ההתאמה, לא במבחנים ולא במרוץ.</p>
       <div class="chips" id="qf">${[["all", "הכול"], ["draft", "טיוטות"], ["pub", "מפורסמות"]].map(f => `<button class="chip ${f[0] === "all" ? "on" : ""}" data-f="${f[0]}">${f[1]}</button>`).join("")}</div>
       <input id="qs" class="field adm-search" type="search" placeholder="חיפוש בטקסט השאלה" aria-label="חיפוש שאלה">
       <div id="ql"></div>`;
@@ -214,7 +214,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
           ${cardOnly ? `<p class="sub" style="margin:18px 0 0">כרטיסייה היא שאלה ותשובה בלבד. היא מופיעה בכרטיסיות ובמשחק ההתאמה, ולא במבחנים ובמרוץ. כדאי לשמור על שאלה קצרה ותשובה קצרה, כדי שיהיה נוח גם במשחק ההתאמה.</p>` : `<label class="chkrow"><input type="checkbox" id="f-ic" ${q && q.in_cards === false ? "" : "checked"}> השאלה מתאימה לכרטיסייה ולמשחק ההתאמה <span class="opt">(כרטיסייה בנויה מהשאלה ומהתשובה שסומנה כנכונה, ולכן התשובה צריכה להיות קצרה וברורה. אם לא מסומן, השאלה תופיע רק במבחנים ובמרוץ)</span></label>
           ${q && (q.card_q || q.card_a) ? `<div class="oldcard"><b>לשאלה הזאת יש ניסוח כרטיסייה ישן שעדיין בשימוש:</b><p>${esc(q.card_q || q.q)}</p><p>${esc(q.card_a || q.a)}</p><label class="chkrow"><input type="checkbox" id="f-clr"> למחוק את הניסוח הישן ולהשתמש בשאלה ובתשובה שסומנה</label></div>` : ""}`}
           <p class="err" id="qe" hidden></p>
-          <button class="btn" id="qsv" style="margin-top:14px">${q ? "שמירה" : "שמירה כטיוטה"}</button>
+          <button class="btn" id="qsv" style="margin-top:14px">${q ? "שמירה" : "שמירה ופרסום"}</button>
         </form>`;
       if (!cardOnly) {
       // רשימת תשובות: שורה לכל תשובה, עיגול לסימון הנכונה, ואפשרות להוסיף ולמחוק שורות
@@ -244,7 +244,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
         if (!cardOnly && row.in_cards && !row.card_a.trim() && /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשובה|אין תשובה|אף אחת|אף אחד|כולן)/.test(row.a)) { $("#qe").textContent = "התשובה במבחן היא \"כל התשובות נכונות\" או דומה לה. כדי שהשאלה תהיה בכרטיסייה צריך לכתוב תשובה לכרטיסייה, או לבטל את הסימון \"מתאימה לכרטיסייה\"."; $("#qe").hidden = false; return; }
         if (row.q.trim().length < 2 || !row.a.trim() || (!cardOnly && !row.wrong.length)) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
         $("#qsv").disabled = true;
-        if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : cardOnly ? "הכרטיסייה נשמרה כטיוטה. אפשר לפרסם מהרשימה" : "נשמרה כטיוטה. אפשר לפרסם מהרשימה")) questionsTab(mg); else $("#qsv").disabled = false;
+        if (await run("adm_save_question", { p_row: row }, q ? "נשמר" : cardOnly ? "הכרטיסייה נשמרה ופורסמה" : "השאלה נשמרה ופורסמה")) questionsTab(mg); else $("#qsv").disabled = false;
       };
     }
   }

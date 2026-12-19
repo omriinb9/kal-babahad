@@ -31,7 +31,7 @@ begin
     insert into questions(id, topic, subtopic, q, a, wrong, exp, hint, level, card_q, card_a, in_cards, card_only, active, published, sort, updated_at)
     values (qid, coalesce(nullif(trim(p_row->>'topic'), ''), 'כללי'), coalesce(trim(p_row->>'subtopic'), ''), trim(p_row->>'q'), trim(p_row->>'a'),
       w, coalesce(trim(p_row->>'exp'), ''), coalesce(trim(p_row->>'hint'), ''), nullif(p_row->>'level', '')::int,
-      nullif(trim(coalesce(p_row->>'card_q', '')), ''), nullif(trim(coalesce(p_row->>'card_a', '')), ''), co or coalesce((p_row->>'in_cards')::boolean, true), co, true, false,
+      nullif(trim(coalesce(p_row->>'card_q', '')), ''), nullif(trim(coalesce(p_row->>'card_a', '')), ''), co or coalesce((p_row->>'in_cards')::boolean, true), co, true, true,
       coalesce((select max(sort) from questions), 0) + 1, now());
   else
     update questions set topic = coalesce(nullif(trim(p_row->>'topic'), ''), 'כללי'), subtopic = coalesce(trim(p_row->>'subtopic'), ''),
