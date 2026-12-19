@@ -8,6 +8,11 @@ const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { c
 let toastT;
 const toast = m => { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); };
 
+// ניסוח לכרטיסייה (שאלה ותשובה). אם לא הוגדר ניסוח נפרד, משתמשים בשאלה ובתשובה של המבחן
+const cq = q => q.card_q || q.q, ca = q => q.card_a || q.a;
+// בחירת כמה נושאים: קבוצה ריקה = הכול
+const inSel = (set, q) => !set.size || set.has(q.topic);
+const selLabel = set => set.size ? [...set].join(", ") : "all";
 const cnt = (n, one, many, oneIsWord) => n === 1 ? (oneIsWord ? one : "כרטיס אחד") : n + " " + many;
 const RKEY = "kb.round";
 function saveRound(r) { try { r ? localStorage.setItem(RKEY, JSON.stringify(Object.assign(r, { u: S.user() && S.user().id }))) : localStorage.removeItem(RKEY); } catch (e) {} }
@@ -272,8 +277,8 @@ function home() {
         <span class="bar"><i style="width:${mastery(qs)}%"></i></span></button>`;
     }).join("")}
     ${S.online ? "" : `<p class="sub" style="margin-top:14px;font-size:13px">${S.preview ? "מצב בדיקה: הנתונים נשמרים רק במכשיר הזה." : "מצב הדגמה עם שאלות לדוגמה."}</p>`}`;
-  $("#start").onclick = () => { pick = "all"; startSmart(); };
-  view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = b.dataset.t; startSmart(); });
+  $("#start").onclick = () => { pick = new Set(); startSmart(); };
+  view.querySelectorAll(".topic").forEach(b => b.onclick = () => { pick = new Set([b.dataset.t]); startSmart(); });
 }
 // סדר חזרה חכמה: קודם מה שטעו בו, אחר כך מה שהגיע זמנו לפי קופסה, אחר כך חדשים, ובסוף השאר לפי מועד
 function smartDeck(qs) {
@@ -286,21 +291,19 @@ function smartDeck(qs) {
   return shuffle(qs).sort((a, b) => rank(a) - rank(b));
 }
 function startSmart() {
-  const qs = Q.filter(q => pick === "all" || q.topic === pick);
+  const qs = Q.filter(q => inSel(pick, q));
   const now = Date.now(), active = qs.filter(q => !S.card(q.id).seen || S.card(q.id).due <= now);
   if (location.hash !== "#cards") { history.replaceState(null, "", "#cards"); document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === "cards")); }
   session(smartDeck(active.length ? active : qs).slice(0, 30));
 }
 
 /* ---------- כרטיסיות ---------- */
-let pick = "all";
+let pick = new Set();
 function cardsSetup() {
   view.innerHTML = `
     <h1>כרטיסיות</h1>
     <p class="sub">הקשה על הכרטיס מציגה את התשובה. החלקה ימינה: ידעתי. החלקה שמאלה: עוד לא. מה שיודעים חוזר בעוד 1, 3 ו־7 ימים, ומה שלא חוזר מיד.</p>
-    <div class="chips" id="ch">
-      ${["all", ...topics].map(t => `<button class="chip ${t === pick ? "on" : ""}" data-t="${esc(t)}">${t === "all" ? "הכול" : esc(t)}</button>`).join("")}
-    </div>
+    ${topicChips("ch", pick)}
     <div class="chips" id="md">
       <button class="chip on" data-m="smart">חזרה חכמה</button>
       <button class="chip" data-m="rand">סדר אקראי</button>
@@ -309,15 +312,13 @@ function cardsSetup() {
     ${loadRound() ? `<button class="btn ghost" id="resume" style="margin-top:10px">להמשיך את הסבב הקודם (${loadRound().queue.length} כרטיסים נשארו)</button>` : ""}`;
   let mode = "smart";
   const rs = $("#resume"); if (rs) rs.onclick = () => session(null, loadRound());
-  view.querySelectorAll("#ch .chip").forEach(b => b.onclick = () => {
-    pick = b.dataset.t; view.querySelectorAll("#ch .chip").forEach(x => x.classList.toggle("on", x === b));
-  });
+  bindChips("ch", pick);
   view.querySelectorAll("#md .chip").forEach(b => b.onclick = () => {
     mode = b.dataset.m; view.querySelectorAll("#md .chip").forEach(x => x.classList.toggle("on", x === b));
   });
   $("#go").onclick = () => {
     if (mode === "smart") return startSmart();
-    session(shuffle(Q.filter(q => pick === "all" || q.topic === pick)));
+    session(shuffle(Q.filter(q => inSel(pick, q))));
   };
 }
 
@@ -349,13 +350,13 @@ function session(deck, saved) {
           <div class="inner">
             <div class="face front">
               <span class="tag">${esc(q.topic)}${q.subtopic ? " · " + esc(q.subtopic) : ""}</span>
-              <div class="qtext ${q.q.length > 70 ? "long" : ""}">${esc(q.q)}</div>
+              <div class="qtext ${cq(q).length > 70 ? "long" : ""}">${esc(cq(q))}</div>
               ${q.hint ? `<div class="hint" id="hint" hidden>רמז: ${esc(q.hint)}</div><button class="hintbtn" id="hb">צריך רמז?</button>` : ""}
               <div class="tapnote">הקשה מציגה את התשובה</div>
             </div>
             <div class="face back ${(q.exp || "").length > 120 ? "scroll" : ""}">
               <span class="tag">תשובה</span>
-              <div class="qtext ${q.a.length > 40 ? "long" : ""}">${esc(q.a)}</div>
+              <div class="qtext ${ca(q).length > 40 ? "long" : ""}">${esc(ca(q))}</div>
               ${q.exp ? `<div class="exp">${esc(q.exp)}</div>` : ""}
             </div>
           </div>
@@ -429,7 +430,7 @@ function session(deck, saved) {
         <h1>${!base ? "לא נענו כרטיסים" : pct >= 80 ? "כל הכבוד!" : pct >= 50 ? "יפה, ממשיכים" : "התחלה טובה"}</h1>
         <div class="ring" style="--p:${pct}"><b>${pct}%</b></div>
         <p class="sub">ידעת ${right} מתוך ${cnt(base, "כרטיס", "כרטיסים")}${wrongList.length ? `, ו־${cnt(wrongList.length, "כרטיס אחד", "כרטיסים", true)} יחזרו אליך בסבב הבא` : ""}.</p>
-        ${wrongList.length ? `<div class="missed"><h2>כדאי לחזור על אלה</h2>${wrongList.map(q => `<div class="mist"><p class="qq">${esc(q.q)}</p><p class="mr">${esc(q.a)}</p></div>`).join("")}</div>` : ""}
+        ${wrongList.length ? `<div class="missed"><h2>כדאי לחזור על אלה</h2>${wrongList.map(q => `<div class="mist"><p class="qq">${esc(cq(q))}</p><p class="mr">${esc(ca(q))}</p></div>`).join("")}</div>` : ""}
         <div class="donebtns">
           ${wrongList.length ? `<button class="btn" id="again">לחזור עליהם עכשיו</button>` : ""}
           <button class="btn ${wrongList.length ? "ghost" : ""}" id="new">סבב חדש</button>
@@ -443,43 +444,55 @@ function session(deck, saved) {
 }
 
 /* ---------- עזרי שאלות אמריקאיות ---------- */
+// "כל התשובות נכונות" ודומיו נשארים אחרונים כדי שהשאלה תהיה הגיונית. כל שאר האפשרויות מעורבבות בכל הצגה
+const LAST = /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשובה|אין תשובה|אף אחת מהתשובות|אף אחד מהמסיחים|כולן|כל התשובות הנכונות)/;
 function optionsFor(q, n = 4) {
-  // שאלות שנטענו מקובץ עם סדר אפשרויות קבוע (למשל "כל התשובות נכונות"): הסדר המקורי נשמר
-  if (q.pos != null && Array.isArray(q.wrong) && q.wrong.length) { const o = q.wrong.filter(Boolean); o.splice(Math.min(q.pos, o.length), 0, q.a); return o; }
   let wrong = (q.wrong || []).filter(Boolean);
   if (wrong.length < n - 1) {
     const pool = shuffle(Q.filter(x => x.id !== q.id && x.a !== q.a && !wrong.includes(x.a)));
     pool.sort((a, b) => (b.topic === q.topic) - (a.topic === q.topic));
     wrong = wrong.concat(pool.slice(0, n - 1 - wrong.length).map(x => x.a));
   }
-  return shuffle([q.a, ...shuffle(wrong).slice(0, n - 1)]);
+  // מי שהתשובה שלו "כל התשובות נכונות" מקבל את כל החלופות שהוגדרו לו, ולא חותכים אותן
+  const all = [q.a, ...(q.wrong && q.wrong.length > n - 1 ? wrong : shuffle(wrong).slice(0, n - 1))];
+  const fixed = all.filter(o => LAST.test(o)), free = all.filter(o => !LAST.test(o));
+  return [...shuffle(free), ...fixed];
 }
 const LET = ["א", "ב", "ג", "ד", "ה", "ו"];
-function topicChips(id, cur) {
-  return `<div class="chips" id="${id}">${["all", ...topics].map(t =>
-    `<button class="chip ${t === cur ? "on" : ""}" data-v="${esc(t)}">${t === "all" ? "הכול" : esc(t)}</button>`).join("")}</div>`;
+function topicChips(id, set) {
+  return `<div class="chips" id="${id}" role="group" aria-label="בחירת נושאים. אפשר לבחור כמה">${["all", ...topics].map(t =>
+    `<button class="chip ${t === "all" ? !set.size : set.has(t) ? "on" : ""}" data-v="${esc(t)}" aria-pressed="${t === "all" ? !set.size : set.has(t)}">${t === "all" ? "הכול" : esc(t)}</button>`).join("")}</div>`;
 }
+// "הכול" מנקה את הבחירה; נושא מוסיף או מסיר. כשלא נשאר נושא מסומן חוזרים ל"הכול"
 function bindChips(id, set) {
+  const paint = () => view.querySelectorAll(`#${id} .chip`).forEach(x => {
+    const on = x.dataset.v === "all" ? !set.size : set.has(x.dataset.v);
+    x.classList.toggle("on", on); x.setAttribute("aria-pressed", on);
+  });
   view.querySelectorAll(`#${id} .chip`).forEach(b => b.onclick = () => {
-    set(b.dataset.v); view.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.toggle("on", x === b));
+    const v = b.dataset.v;
+    if (v === "all") set.clear(); else if (set.has(v)) set.delete(v); else set.add(v);
+    if (set.size === topics.length) set.clear();
+    paint();
   });
 }
 
 /* ---------- מבחנים ---------- */
-let qzTopic = "all", qzCount = "10";
+let qzTopic = new Set(), qzCount = "10";
 function quizSetup() {
   view.innerHTML = `
     <h1>מבחן</h1>
     <p class="sub">שאלות אמריקאיות, משוב מיידי עם הסבר, ובסוף ציון וסיכום טעויות.</p>
-    <h2>נושא</h2>${topicChips("qt", qzTopic)}
+    <h2>נושאים <small class="sub">אפשר לבחור כמה</small></h2>${topicChips("qt", qzTopic)}
     <h2>כמה שאלות</h2>
     <div class="chips" id="qc">${["10", "20", "all"].map(c => `<button class="chip ${c === qzCount ? "on" : ""}" data-v="${c}">${c === "all" ? "כל השאלות" : c}</button>`).join("")}</div>
     <button class="btn" id="go">התחל מבחן</button>`;
-  bindChips("qt", v => qzTopic = v); bindChips("qc", v => qzCount = v);
+  bindChips("qt", qzTopic);
+  view.querySelectorAll("#qc .chip").forEach(b => b.onclick = () => { qzCount = b.dataset.v; view.querySelectorAll("#qc .chip").forEach(x => x.classList.toggle("on", x === b)); });
   $("#go").onclick = () => {
-    let qs = shuffle(Q.filter(q => qzTopic === "all" || q.topic === qzTopic));
+    let qs = shuffle(Q.filter(q => inSel(qzTopic, q)));
     if (qzCount !== "all") qs = qs.slice(0, +qzCount);
-    if (!qs.length) return toast("אין שאלות בנושא הזה");
+    if (!qs.length) return toast("אין שאלות בנושאים שנבחרו");
     quizRun(qs);
   };
 }
@@ -516,7 +529,7 @@ function quizRun(qs) {
   function end() {
     const n = i >= qs.length ? qs.length : i + (view.querySelector(".opt:disabled") ? 1 : 0);
     const pct = n ? Math.round(score / n * 100) : 0;
-    S.log("quiz_done", { score: pct, ms: Date.now() - t0all, meta: { right: score, total: n, topic: qzTopic } });
+    S.log("quiz_done", { score: pct, ms: Date.now() - t0all, meta: { right: score, total: n, topic: selLabel(qzTopic) } });
     view.innerHTML = `
       <div class="done">
         <h1>${!n ? "המבחן הופסק" : pct >= 80 ? "מצוין!" : pct >= 60 ? "עובר, ואפשר עוד" : "צריך עוד חזרה"}</h1>
@@ -551,7 +564,7 @@ function games() {
 function matchGame() {
   const N = Math.min(4, Q.length);
   const pairs = shuffle(Q).slice(0, N);
-  const tiles = [...pairs.map(p => ({ id: p.id, side: "q", text: p.q })), ...shuffle(pairs).map(p => ({ id: p.id, side: "a", text: p.a }))];
+  const tiles = [...pairs.map(p => ({ id: p.id, side: "q", text: cq(p) })), ...shuffle(pairs).map(p => ({ id: p.id, side: "a", text: ca(p) }))];
   let sel = null, matched = 0, miss = 0; const t0 = Date.now();
   view.innerHTML = `
     <div class="deckhead"><button class="chip" id="quit">יציאה</button><span id="mt">0 שניות</span><span id="mm">טעויות: 0</span></div>
