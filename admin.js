@@ -205,8 +205,8 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
           <label for="f-topic">נושא</label><input id="f-topic" class="field" list="tl" value="${esc(q ? q.topic : topics[0] || "")}"><datalist id="tl">${topics.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
           <label for="f-sub">תת־נושא <span class="opt">(רשות)</span></label><input id="f-sub" class="field" value="${esc(q ? q.subtopic : "")}">
           <label for="f-q">השאלה</label><textarea id="f-q" class="field" rows="3">${esc(q ? q.q : "")}</textarea>
-          <label for="f-a">התשובה הנכונה</label><textarea id="f-a" class="field" rows="2">${esc(q ? q.a : "")}</textarea>
-          <label for="f-w">תשובות שגויות <span class="opt">(אחת בכל שורה, לפחות אחת)</span></label><textarea id="f-w" class="field" rows="4">${esc(q ? (q.wrong || []).join("\n") : "")}</textarea>
+          <fieldset class="ansbox"><legend>תשובות <span class="opt">(העיגול מסמן את התשובה הנכונה. צריך לפחות תשובה שגויה אחת)</span></legend>
+            <div id="f-ans"></div><button type="button" class="chip" id="f-add">+ הוספת תשובה</button></fieldset>
           <label for="f-e">הסבר <span class="opt">(רשות, מוצג אחרי התשובה)</span></label><textarea id="f-e" class="field" rows="2">${esc(q ? q.exp : "")}</textarea>
           <label for="f-h">רמז <span class="opt">(רשות)</span></label><input id="f-h" class="field" value="${esc(q ? q.hint : "")}">
           <p class="sub" style="margin:18px 0 0">שאלה שמסומנת כמתאימה לכרטיסייה נכנסת גם לכרטיסיות וגם למשחק ההתאמה, ולכן היא צריכה להיות שאלה אחת ותשובה אחת קצרה וברורה (עד כ־90 תווים לשאלה ו־70 לתשובה). בכרטיסייה אי אפשר "לסמן" תשובה, ולכן אם השאלה במבחן היא "סמן..." או שהתשובה היא "כל התשובות נכונות", כאן כותבים ניסוח אחר לכרטיסייה. ריק = כמו במבחן.</p>
@@ -216,10 +216,29 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
           <p class="err" id="qe" hidden></p>
           <button class="btn" id="qsv" style="margin-top:14px">${q ? "שמירה" : "שמירה כטיוטה"}</button>
         </form>`;
+      // רשימת תשובות: שורה לכל תשובה, עיגול לסימון הנכונה, ואפשרות להוסיף ולמחוק שורות
+      let ans = [];
+      if (q) { const w = (q.wrong || []).filter(Boolean).map(t => ({ t, ok: false })); const at = Math.min(q.pos != null ? q.pos : 0, w.length); w.splice(at, 0, { t: q.a, ok: true }); ans = w; }
+      else ans = [{ t: "", ok: false }];
+      const drawAns = focus => {
+        $("#f-ans").innerHTML = ans.map((r, k) => `<div class="ansrow${r.ok ? " is-ok" : ""}">
+          <input type="radio" name="f-right" class="ansradio" data-k="${k}" ${r.ok ? "checked" : ""} aria-label="סימון תשובה ${k + 1} כנכונה">
+          <input type="text" class="field anstxt" data-k="${k}" value="${esc(r.t)}" placeholder="תשובה ${k + 1}" aria-label="תשובה ${k + 1}" autocomplete="off">
+          <button type="button" class="ansdel" data-k="${k}" aria-label="מחיקת תשובה ${k + 1}" ${ans.length <= 1 ? "disabled" : ""}>×</button></div>`).join("");
+        $("#f-ans").querySelectorAll(".ansradio").forEach(x => x.onchange = () => { ans.forEach((r, k) => r.ok = k === +x.dataset.k); drawAns(); });
+        $("#f-ans").querySelectorAll(".anstxt").forEach(x => { x.oninput = () => { ans[+x.dataset.k].t = x.value; };
+          x.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (ans.length < 8) { ans.push({ t: "", ok: false }); drawAns(true); } } }; });
+        $("#f-ans").querySelectorAll(".ansdel").forEach(x => x.onclick = () => { ans.splice(+x.dataset.k, 1); drawAns(); });
+        $("#f-add").hidden = ans.length >= 8;
+        if (focus) { const all = $("#f-ans").querySelectorAll(".anstxt"); all[all.length - 1].focus(); }
+      };
+      drawAns();
+      $("#f-add").onclick = () => { ans.push({ t: "", ok: false }); drawAns(true); };
       $("#qback").onclick = () => questionsTab(mg);
       $("#qf2").onsubmit = async e => {
-        e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: $("#f-a").value,
-          wrong: $("#f-w").value.split("\n").map(x => x.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, in_cards: $("#f-ic").checked, card_q: $("#f-cq").value, card_a: $("#f-ca").value, level: q ? q.level : null };
+        e.preventDefault(); const row = { id: q ? q.id : null, topic: $("#f-topic").value, subtopic: $("#f-sub").value, q: $("#f-q").value, a: (ans.find(r => r.ok && r.t.trim()) || { t: "" }).t,
+          wrong: ans.filter(r => !r.ok).map(r => r.t.trim()).filter(Boolean), exp: $("#f-e").value, hint: $("#f-h").value, in_cards: $("#f-ic").checked, card_q: $("#f-cq").value, card_a: $("#f-ca").value, level: q ? q.level : null };
+        if (!ans.some(r => r.ok && r.t.trim())) { $("#qe").textContent = ans.some(r => r.ok) ? "התשובה שסומנה כנכונה ריקה." : "צריך לסמן בעיגול איזו תשובה היא הנכונה."; $("#qe").hidden = false; return; }
         if (row.in_cards && !row.card_a.trim() && /^\s*(כל התשובות|כל הנ״ל|כל האמור|אף תשובה|אין תשובה|אף אחת|אף אחד|כולן)/.test(row.a)) { $("#qe").textContent = "התשובה במבחן היא \"כל התשובות נכונות\" או דומה לה. כדי שהשאלה תהיה בכרטיסייה צריך לכתוב תשובה לכרטיסייה, או לבטל את הסימון \"מתאימה לכרטיסייה\"."; $("#qe").hidden = false; return; }
         if (row.q.trim().length < 2 || !row.a.trim() || !row.wrong.length) { $("#qe").textContent = MSG.bad_question; $("#qe").hidden = false; return; }
         $("#qsv").disabled = true;

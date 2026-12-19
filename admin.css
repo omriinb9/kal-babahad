@@ -138,3 +138,19 @@ select.field{min-height:44px;padding-block:8px}
 .c30-l.m{color:var(--ink);font-weight:700}
 .c30-l small{font-size:10px;font-weight:600}
 .c30-cap{font-size:13px;margin:6px 0 0}
+
+/* עורך תשובות */
+.ansbox{border:0;margin:18px 0 0;padding:0;min-width:0}
+.ansbox legend{font-weight:600;padding:0;margin-bottom:8px}
+.ansrow{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.ansrow .anstxt{flex:1 1 0;min-width:0;margin:0}
+.ansradio{appearance:none;-webkit-appearance:none;flex:none;width:26px;height:26px;margin-top:9px;border:2px solid var(--mute);border-radius:50%;background:var(--card);cursor:pointer;display:grid;place-content:center}
+.ansradio::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--ok,#1f8f4e);transform:scale(0);transition:transform .12s}
+.ansradio:checked{border-color:var(--ok,#1f8f4e)}
+.ansradio:checked::before{transform:scale(1)}
+.ansradio:focus-visible{outline:3px solid var(--red-soft);outline-offset:2px}
+.ansrow.is-ok .anstxt{border-color:var(--ok,#1f8f4e)}
+.ansdel{flex:none;width:36px;height:44px;border:0;background:none;color:var(--mute);font-size:24px;line-height:1;cursor:pointer;border-radius:var(--r-sm)}
+.ansdel:disabled{opacity:.3;cursor:default}
+@media (hover:hover){.ansdel:not(:disabled):hover{color:var(--red-d);background:var(--soft)}}
+#f-add[hidden]{display:none}
