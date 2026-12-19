@@ -273,6 +273,27 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
     };
   }
 
+  // גרף פעילות ל־30 ימים: ציר אנכי עם מספר התשובות, ותאריכים (יום/חודש) בקפיצות קבועות, עם סימון בולט בתחילת כל חודש.
+  // הכיוון מימין לשמאל: היום הכי ישן מימין, והיום משמאל.
+  function chart30(c) {
+    const days = c.days, mx = Math.max(1, ...days.map(x => x.n));
+    const pw = Math.pow(10, Math.floor(Math.log10(mx))), step = pw >= 10 ? pw / 2 : 1;
+    let top = Math.ceil(mx / step) * step; if (top % 2) top++;
+    const dm = t => { const d = new Date(t); return d.getDate() + "/" + (d.getMonth() + 1); };
+    const mon = t => new Date(t).toLocaleDateString("he-IL", { month: "long" });
+    const lab = new Map();
+    for (let i = 0; i < days.length; i += 6) lab.set(i, "");
+    lab.set(days.length - 1, "");
+    days.forEach((x, i) => { if (i && new Date(x.t).getDate() === 1) { for (const k of [...lab.keys()]) if (Math.abs(k - i) < 3) lab.delete(k); lab.set(i, "m"); } });
+    const bars = days.map((x, i) => `<div class="c30-bar${i && new Date(x.t).getDate() === 1 ? " mstart" : ""}" title="${fmtD(x.t)}: ${x.n} תשובות, ${x.users.size} משתמשים"><i style="height:${x.n ? Math.max(2, x.n / top * 100) : 0}%"></i></div>`).join("");
+    const labs = [...lab.entries()].map(([i, m]) => `<span class="c30-l${m ? " m" : ""}" style="inset-inline-start:${((i + .5) / days.length * 100).toFixed(2)}%">${i === days.length - 1 ? "היום" : dm(days[i].t)}${m ? `<small>${esc(mon(days[i].t))}</small>` : ""}</span>`).join("");
+    return `<div class="c30" role="img" aria-label="גרף מספר תשובות ביום ב־30 הימים האחרונים">
+      <div class="c30-y"><b>תשובות</b><span>${top}</span><span>${top / 2}</span><span>0</span></div>
+      <div class="c30-main"><div class="c30-plot"><i class="c30-g" style="top:0"></i><i class="c30-g" style="top:50%"></i><i class="c30-g" style="top:100%"></i>${bars}</div><div class="c30-x">${labs}</div></div>
+    </div>
+    <p class="sub c30-cap">מספר התשובות של כל הכיתה בכל יום. התאריכים הם יום/חודש. הזמן מתקדם מימין לשמאל, והקו המקווקו מסמן תחילת חודש חדש.</p>`;
+  }
+
   function render(d, cl, box, reload) {
     const c = crunch(d), mx = Math.max(1, ...c.days.map(x => x.n));
     c.cls = cl; c.box = box; c.reload = reload;
@@ -285,7 +306,7 @@ window.KBAdmin = (view, { esc, $, toast, S }) => {
       </div>
       <button class="btn" id="xls">ייצוא לאקסל</button>
       <h2>פעילות ב־30 הימים האחרונים</h2>
-      <div class="days d30">${c.days.map(x => `<div class="day" title="${fmtD(x.t)}: ${x.n} תשובות, ${x.users.size} משתמשים"><i style="height:${x.n ? Math.max(4, x.n / mx * 100) : 0}%"></i><span>${new Date(x.t).getDate() % 5 === 0 ? new Date(x.t).getDate() : ""}</span></div>`).join("")}</div>
+      ${chart30(c)}
       <p class="sub" style="font-size:13px">סך הכול כ־${c.mins} דקות לימוד.</p>
       <div class="adm-tabs" role="tablist"><button class="adm-tab" role="tab" data-t="users">משתתפים</button><button class="adm-tab" role="tab" data-t="topics">נושאים</button><button class="adm-tab" role="tab" data-t="qs">שאלות</button></div>
       <div id="adm-main"></div>
